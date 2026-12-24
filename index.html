@@ -638,15 +638,28 @@ $('mute').onclick = () => { muted = !muted; store.set('muted', muted); muteUI();
 cv.addEventListener('pointerdown', e => { e.preventDefault(); audio(); if (paused){ paused = false; return } const r = cv.getBoundingClientRect(); tap((e.clientX-r.left)*W/r.width, (e.clientY-r.top)*H/r.height) });
 addEventListener('keydown', e => { if (e.code !== 'Space' || mode !== 'play' || e.target.tagName === 'BUTTON') return; e.preventDefault(); if (e.repeat) return; if (paused) paused = false; else tap(P.x + (P.x - W/2)*.12 + rnd(-8, 8), P.y) });
 document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play' && !P.wait) paused = true });
-function resize(){ const r = cv.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2.5); if (!r.width) return; cv.width = r.width*d; cv.height = r.height*d; S = cv.width/W; H = r.height*W/r.width; paintBg(); if (P && P.wait) P.y = H*.5;
+function resize(){ const r = cv.getBoundingClientRect(); if (!r.width) return;
+  const mobile = matchMedia('(max-width: 700px)').matches;
+  let d = Math.min(devicePixelRatio || 1, mobile ? 1.75 : 2.5);
+  d = Math.max(1, Math.min(d, Math.sqrt(1400000 / (r.width*r.height))));
+  cv.width = Math.round(r.width*d); cv.height = Math.round(r.height*d); S = cv.width/W; H = r.height*W/r.width; paintBg(); if (P && P.wait) P.y = H*.5;
   const pan = document.querySelector('.scene:not([hidden]) .panel');   // телефон встаёт между вывеской и панелью
   if (pan){ const top = photoTop() + 158, end = H - (pan.offsetHeight + 12)*W/r.width; menuY = (top + end)/2; menuK = clamp((end - top - 14)/158, .7, 1.45) } }
 resize(); reset(); addEventListener('resize', resize); if (document.fonts) Promise.all([document.fonts.load('20px Dela', 'Ремонт'), document.fonts.load('700 16px Onest', 'Мама')]).then(paintBg, () => {});
 today(); muteUI(); 
-{ // заставка: сама уходит через 2,7 с, касание пропускает
+{ // заставка: сама уходит через 1,8 с, касание пропускает
   const s = $('splash'), end = () => { if (s.classList.contains('bye')) return; s.classList.add('bye'); show('welcome'); setTimeout(() => s.remove(), 460) };
-  s.onclick = end; addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') end() }, { once: true }); setTimeout(end, calm ? 1200 : 2700) }
-let last = 0, acc = 0; function loop(t){ acc += Math.min(.05, (t-last)/1000); last = t; while (acc >= 1/120){ if (!paused) step(1/120); acc -= 1/120 } draw(); requestAnimationFrame(loop) } requestAnimationFrame(loop);
+  s.onclick = end; addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') end() }, { once: true }); setTimeout(end, calm ? 900 : 1800) }
+let last = 0, acc = 0;
+function loop(t){
+  if (!document.hidden){
+    acc += Math.min(.05, (t-last)/1000); last = t;
+    while (acc >= 1/60){ if (!paused) step(1/60); acc -= 1/60 }
+    draw();
+  } else last = t;
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
 </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6eea2ba6fba8b20',t:'MTc5ODEwNTEzMw=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6eea2ba6fba8b20',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</body>
 </html>
