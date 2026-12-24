@@ -165,7 +165,7 @@ button:focus-visible{outline:3px solid #2f7fd0;outline-offset:3px}
 const CONFIG = {
   bookingUrl: '',                  // ссылка на запись, например https://t.me/ваш_бот?start=repair
   gameUrl: 'https://t.me/Epi_c_bot/game', // ссылка на игру в Telegram
-  apiUrl: 'https://script.google.com/macros/s/AKfycbwZlPHh2hZCY6nAkGV_RcRjGnpfKE1FQ-BtjmX9XUuwq2xcTlmYnPRboVVPnVtk27qM/exec', // Google Apps Script Web App URL
+  apiUrl: 'https://script.google.com/macros/s/AKfycbzl8CmH6SE10_ui3b5TuYUhmg6BuVxCDFfQQ7kGV12llG8UzGgxgCCguAiT_bOybyax/exec', // Google Apps Script Web App URL
   inviteReward: 20,                // винтиков за друга; начисляет сервер, там то же число в REWARD
   coupons: [                       // от большего к меньшему
     { score: 80, percent: 15 }, { score: 40, percent: 10 }, { score: 15, percent: 5 }
@@ -642,15 +642,38 @@ const REAL_BONUSES = [
   { id: 'case_discount', name: 'Скидка на покупку чехла', text: 'Скидка при покупке чехла в магазине.', price: 2000 },
   { id: 'tech_2000',     name: 'Скидка 2000 ₽ на покупку техники', text: 'Купон на покупку техники в магазине.', price: 10000 },
 ];
+const BONUSES_GVIZ_URL = 'https://docs.google.com/spreadsheets/d/1qPXbcwWMDeCTF-PdqC8mx3q3nxwWvCI4vp9ECawiqPE/gviz/tq?tqx=out:json&sheet=Bonuses';
 let realBonuses = REAL_BONUSES, realBonusesLoading = false, realBonusesAt = 0;
 function loadBonuses(){
-  if (!CONFIG.apiUrl || realBonusesLoading || (realBonusesAt && Date.now() - realBonusesAt < 30000)) return;
+  if (realBonusesLoading || (realBonusesAt && Date.now() - realBonusesAt < 30000)) return;
   realBonusesLoading = true;
-  fetch(CONFIG.apiUrl + '?action=bonuses')
-    .then(r => r.json())
-    .then(d => {
-      if (d && Array.isArray(d.items)) {
-        realBonuses = d.items;
+  fetch(BONUSES_GVIZ_URL)
+    .then(r => r.text())
+    .then(txt => {
+      const m = txt.match(/setResponse\(([\s\S]+)\);?\s*$/);
+      if (!m) return;
+      const json = JSON.parse(m[1]);
+      const rows = (json.table && json.table.rows) || [];
+      const items = [];
+      rows.forEach(row => {
+        const c = row.c || [];
+        const id = c[0] && c[0].v != null ? String(c[0].v).trim() : '';
+        const name = c[1] && c[1].v != null ? String(c[1].v).trim() : '';
+        if (!id || !name || id === 'id') return;
+        const activeRaw = c[4] && c[4].v;
+        const active = activeRaw === true || String(activeRaw).toUpperCase() === 'TRUE' || String(activeRaw) === '1';
+        if (!active) return;
+        items.push({
+          id,
+          name,
+          text: c[2] && c[2].v != null ? String(c[2].v).trim() : '',
+          price: c[3] && c[3].v != null ? Number(c[3].v) || 0 : 0,
+          sort_order: c[5] && c[5].v != null ? Number(c[5].v) || 999 : 999,
+        });
+      });
+      items.sort((a, b) => a.sort_order - b.sort_order);
+      if (items.length) {
+        realBonuses = items;
         realBonusesAt = Date.now();
         if (page === 'shop' && shopTab === 'real' && !$('sheet').hidden) render();
       }
@@ -815,5 +838,5 @@ today(); muteUI();
   s.onclick = end; addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') end() }, { once: true }); setTimeout(end, calm ? 600 : 1000) }
 let last = 0, acc = 0; function loop(t){ acc += Math.min(.05, (t-last)/1000); last = t; while (acc >= 1/120){ if (!paused) step(1/120); acc -= 1/120 } draw(); requestAnimationFrame(loop) } requestAnimationFrame(loop);
 </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6f07e00ebf6414a',t:'MTc5ODEyNDYwMA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6f07e00ebf6414a',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6f093111a40414a',t:'MTc5ODEyNTQ2Mw=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6f093111a40414a',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
