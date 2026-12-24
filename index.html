@@ -164,7 +164,7 @@ button:focus-visible{outline:3px solid #2f7fd0;outline-offset:3px}
 /* ───────── НАСТРОЙКИ МАГАЗИНА ───────── */
 const CONFIG = {
   bookingUrl: '',                  // ссылка на запись, например https://t.me/ваш_бот?start=repair
-  gameUrl: '',                     // ссылка на игру, например https://t.me/ваш_бот/game (сервер подставит сам из GAME_URL)
+  gameUrl: 'https://t.me/Epi_c_bot/game', // ссылка на игру в Telegram
   apiUrl: 'https://script.google.com/macros/s/AKfycbwZlPHh2hZCY6nAkGV_RcRjGnpfKE1FQ-BtjmX9XUuwq2xcTlmYnPRboVVPnVtk27qM/exec', // Google Apps Script Web App URL
   inviteReward: 20,                // винтиков за друга; начисляет сервер, там то же число в REWARD
   coupons: [                       // от большего к меньшему
@@ -226,12 +226,14 @@ function initTG(){
   try { tg.BackButton.onClick(back) } catch {}
   const m = /(?:^|_)score_(\d{1,5})$/.exec(tg.initDataUnsafe.start_param || '');
   if (m) { $('challenge').textContent = 'Друг набрал ' + m[1] + '. Сможешь больше?'; $('challenge').hidden = false; resize() }
+  const rm = /(?:^|_)ref_(\d{1,20})(?:_|$)/.exec(tg.initDataUnsafe.start_param || '');
+  if (rm) gsRefBy = rm[1];
   refCall('').then(() => { if (!$('menu').hidden) menuUI(); if (!$('sheet').hidden && page === 'tasks') render() });
-  gsSync();
+  gsSync(true);
 }
 { const s = document.createElement('script'); s.src = 'https://telegram.org/js/telegram-web-app.js'; s.async = true; s.onload = initTG; document.head.append(s) }
 /* ───────── GOOGLE SHEETS SYNC (Apps Script) ───────── */
-let gsSyncTimer = 0;
+let gsSyncTimer = 0, gsRefBy = '';
 function gsPost(payload){
   if (!CONFIG.apiUrl || !tg || !tg.initData) return Promise.resolve(null);
   return fetch(CONFIG.apiUrl, {
@@ -240,32 +242,48 @@ function gsPost(payload){
     body: JSON.stringify(Object.assign({ initData: tg.initData }, payload)),
   }).then(r => r.json()).catch(() => null);
 }
-function gsSync(){
+function gsSync(isVisit){
   clearTimeout(gsSyncTimer);
   gsSyncTimer = setTimeout(() => {
-    gsPost({
+    const p = {
       action: 'sync',
       best,
       coins: save.coins || 0,
       skin: skin || 0,
       color: color || 0,
       state: save,
-    });
+    };
+    if (isVisit) p.is_visit = true;
+    if (gsRefBy) { p.ref_by = gsRefBy; gsRefBy = ''; }
+    gsPost(p);
   }, 600);
 }
 function gsScore(sc){
   gsPost({ action: 'score', score: sc, coins_earned: 0, duration_sec: 0 });
 }
-/* ───────── ПРИГЛАШЕНИЯ: ссылку и число друзей знает сервер (server/server.py) ───────── */
+/* ───────── ПРИГЛАШЕНИЯ: личная ссылка и число друзей из Google Таблицы ───────── */
 let ref = null, refState = 'demo';   // demo | wait | ok | fail
 async function refCall(path){
   if (!tg) return null; if (refState !== 'ok') refState = 'wait';
-  try { const r = await fetch(CONFIG.apiUrl + '/api/ref' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ initData: tg.initData }) });
-    if (!r.ok) throw 0; ref = await r.json(); refState = 'ok'; return ref } catch { if (refState !== 'ok') refState = 'fail'; return null } }
+  try {
+    const d = await gsPost({ action: 'ref' });
+    if (!d || !d.ok) throw 0;
+    ref = d; refState = 'ok'; return ref;
+  } catch { if (refState !== 'ok') refState = 'fail'; return null }
+}
 const gameUrl = () => CONFIG.gameUrl || ref && ref.gameUrl || '';
 const inviteLink = extra => gameUrl() && ref ? gameUrl() + '?startapp=ref_' + ref.code + (extra || '') : '';
 const shareTo = (url, text) => go('https://t.me/share/url?url=' + encodeURIComponent(url) + '&text=' + encodeURIComponent(text));
-function haptic(k){ try { if (tg) k === 'bad' ? tg.HapticFeedback.notificationOccurred('error') : tg.HapticFeedback.impactOccurred(k) } catch {} }
+function haptic(k){
+  try {
+    if (tg && tg.HapticFeedback) {
+      if (k === 'bad') tg.HapticFeedback.notificationOccurred('warning');
+      else tg.HapticFeedback.impactOccurred('light');
+      return;
+    }
+  } catch {}
+  try { if (navigator.vibrate) navigator.vibrate(k === 'bad' ? 20 : 12) } catch {}
+}
 
 /* ───────── СОХРАНЕНИЕ: винтики, покупки, задания, неделя ───────── */
 const two = n => String(n).padStart(2, '0'), dayKey = d => d.getFullYear() + '-' + two(d.getMonth()+1) + '-' + two(d.getDate());
@@ -619,51 +637,146 @@ function tasksUI(){
     return el2('div', 'task', el2('div', '', el2('b', '', t.t), el2('div', 'bar', fill)), b, el2('small', '', did + ' из ' + t.n)) })] }
 
 function buy(price, fn){ if (save.coins < price) return; save.coins -= price; fn(); cash() }
+const REAL_BONUSES = [
+  { id: 'glass_replace', name: 'Замена защитного стекла', text: 'Живой бонус в сервисе «Эпицентр цифровой техники».', price: 1000 },
+  { id: 'case_discount', name: 'Скидка на покупку чехла', text: 'Скидка при покупке чехла в магазине.', price: 2000 },
+  { id: 'tech_2000',     name: 'Скидка 2000 ₽ на покупку техники', text: 'Купон на покупку техники в магазине.', price: 10000 },
+];
+let realBonuses = REAL_BONUSES, realBonusesLoading = false, realBonusesAt = 0;
+function loadBonuses(){
+  if (!CONFIG.apiUrl || realBonusesLoading || (realBonusesAt && Date.now() - realBonusesAt < 30000)) return;
+  realBonusesLoading = true;
+  fetch(CONFIG.apiUrl + '?action=bonuses')
+    .then(r => r.json())
+    .then(d => {
+      if (d && Array.isArray(d.items)) {
+        realBonuses = d.items;
+        realBonusesAt = Date.now();
+        if (page === 'shop' && shopTab === 'real' && !$('sheet').hidden) render();
+      }
+    })
+    .catch(() => {})
+    .finally(() => { realBonusesLoading = false });
+}
+let shopTab = 'game'; // 'game' | 'real'
+function setShopTab(t){
+  if (t !== 'game' && t !== 'real') return;
+  if (t === shopTab) return;
+  shopTab = t;
+  if (t === 'real') loadBonuses();
+  render();
+}
 function shopUI(){
+  if (shopTab === 'real') loadBonuses();
+  if (!save.bonuses || typeof save.bonuses !== 'object') save.bonuses = {};
+  const tabs = el2('div', 'row'); tabs.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 12px';
+  [['game', 'Помощь в игре'], ['real', 'Живые бонусы']].forEach(([k, label]) => {
+    const b = el2('button', 'act ' + (k === shopTab ? 'on' : 'own'), label);
+    if (k === shopTab) b.disabled = true;
+    b.onclick = () => { audio(); setShopTab(k) };
+    tabs.append(b);
+  });
+
   const good = (kind, item, i) => { const own = save[kind], cur = kind === 'skins' ? skin : color, set = () => { if (kind === 'skins') store.set('skin', skin = i); else { store.set('color', color = i); for (const k in thumbs) if (k[0] !== '-') delete thumbs[k] } };
     const b = cur === i ? act('Выбран', () => {}, 'on', true) : own.includes(i) ? act('Выбрать', set, 'own') : act(coin(item.price), () => buy(item.price, () => { own.push(i); set() }), '', save.coins < item.price);
     if (!own.includes(i)) b.setAttribute('aria-label', 'Купить «' + item.name + '» за ' + item.price);
     return el2('div', 'good', kind === 'skins' ? thumb(i, color) : thumb(-1, i), item.name, b) };
   const ico = { glass: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><rect x="6" y="2.500" width="12" height="19" rx="2.500"/><path d="M9 12l6-6M9 16l6-6"/></svg>', spare: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M12 2.500l8 3v6c0 5-3.300 8.300-8 10-4.700-1.700-8-5-8-10v-6z"/><path d="M12 8.500v7M8.500 12h7"/></svg>' };
-  return [el2('p', 'hint', 'Винтики дают за игру и задания.'),
-    el2('h3', 'sec', 'Помощь в игре'), ...Object.entries(BOOSTS).map(([k, b]) => { const i = el2('span'); i.innerHTML = ico[k]; const x = act(coin(b.price), () => buy(b.price, () => save[k]++), '', save.coins < b.price); x.setAttribute('aria-label', 'Купить «' + b.name + '» за ' + b.price);
-      return el2('div', 'task boost', i, el2('div', '', el2('b', '', b.name), document.createElement('br'), el2('small', '', b.text + (save[k] ? ' Есть ' + save[k] + ', сработает в следующей игре.' : ' На одну игру.'))), x) }),
-    el2('h3', 'sec', 'Чехлы'), el2('div', 'goods', ...SKINS.map((s, i) => [s, i]).sort((a, b) => a[0].price - b[0].price).map(([s, i]) => good('skins', s, i))),
-    el2('h3', 'sec', 'Цвет iPhone 18 Pro'), el2('div', 'goods', ...COLORS.map((s, i) => good('colors', s, i)))] }
 
-let realLeaders = null, realLeadersLoading = false, realLeadersAt = 0;
-function loadLeaders(){
-  if (!CONFIG.apiUrl || realLeadersLoading || (realLeaders && Date.now() - realLeadersAt < 15000)) return;
-  realLeadersLoading = true;
-  fetch(CONFIG.apiUrl + '?period=week&limit=50')
+  const content = shopTab === 'game'
+    ? [el2('p', 'hint', 'Винтики дают за игру и задания.'),
+       el2('h3', 'sec', 'Помощь в игре'), ...Object.entries(BOOSTS).map(([k, b]) => { const i = el2('span'); i.innerHTML = ico[k]; const x = act(coin(b.price), () => buy(b.price, () => save[k]++), '', save.coins < b.price); x.setAttribute('aria-label', 'Купить «' + b.name + '» за ' + b.price);
+         return el2('div', 'task boost', i, el2('div', '', el2('b', '', b.name), document.createElement('br'), el2('small', '', b.text + (save[k] ? ' Есть ' + save[k] + ', сработает в следующей игре.' : ' На одну игру.'))), x) }),
+       el2('h3', 'sec', 'Чехлы'), el2('div', 'goods', ...SKINS.map((s, i) => [s, i]).sort((a, b) => a[0].price - b[0].price).map(([s, i]) => good('skins', s, i))),
+       el2('h3', 'sec', 'Цвет iPhone 18 Pro'), el2('div', 'goods', ...COLORS.map((s, i) => good('colors', s, i)))]
+    : [el2('p', 'hint', 'Обменивай накопленные винтики на реальные бонусы. Покажи купон в магазине «Эпицентр цифровой техники».'),
+       ...realBonuses.map(b => {
+         const cnt = Number(save.bonuses[b.id] || 0);
+         const btn = act(coin(b.price), () => buy(b.price, () => { save.bonuses[b.id] = cnt + 1 }), '', save.coins < b.price);
+         btn.setAttribute('aria-label', 'Купить «' + b.name + '» за ' + b.price);
+         return el2('div', 'task',
+           el2('div', '', el2('b', '', b.name), document.createElement('br'), el2('small', '', b.text + (cnt ? ' Куплено: ' + cnt + ' шт.' : ''))),
+           btn);
+       })];
+
+  const wrap = el2('div', '', tabs, ...content);
+  let sx = 0, sy = 0;
+  wrap.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY }, { passive: true });
+  wrap.addEventListener('touchend', e => {
+    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4){
+      if (dx < 0 && shopTab === 'game') setShopTab('real');
+      else if (dx > 0 && shopTab === 'real') setShopTab('game');
+    }
+  }, { passive: true });
+  return [wrap];
+}
+
+const LEAD_PERIODS = ['week', 'month', 'year'];
+const LEAD_TITLES = { week: 'Неделя', month: 'Месяц', year: 'Год' };
+const LEAD_STITLES = { week: 'Лидеры недели', month: 'Лидеры месяца', year: 'Лидеры года' };
+const LEAD_RESET = { week: 'Таблица обнуляется по понедельникам.', month: 'Таблица обнуляется 1-го числа месяца.', year: 'Таблица обнуляется 1 января.' };
+let leadPeriod = 'week', realLeaders = {}, realLeadersLoading = {}, realLeadersAt = {};
+function loadLeaders(period){
+  period = period || leadPeriod;
+  if (!CONFIG.apiUrl || realLeadersLoading[period] || (realLeaders[period] && Date.now() - (realLeadersAt[period] || 0) < 15000)) return;
+  realLeadersLoading[period] = true;
+  fetch(CONFIG.apiUrl + '?period=' + period + '&limit=50')
     .then(r => r.json())
     .then(d => {
       if (d && Array.isArray(d.items)) {
-        realLeaders = d.items;
-        realLeadersAt = Date.now();
-        if (page === 'leaders' && !$('sheet').hidden) render();
+        realLeaders[period] = d.items;
+        realLeadersAt[period] = Date.now();
+        if (page === 'leaders' && !$('sheet').hidden && leadPeriod === period) render();
       }
     })
     .catch(() => {})
-    .finally(() => { realLeadersLoading = false });
+    .finally(() => { realLeadersLoading[period] = false });
+}
+function setLeadPeriod(p){
+  if (!LEAD_PERIODS.includes(p) || p === leadPeriod) return;
+  leadPeriod = p;
+  if (page === 'leaders') $('stitle').textContent = LEAD_STITLES[p];
+  loadLeaders(p);
+  render();
 }
 function leaders(){
   today();
   const myId = tg && tg.initDataUnsafe && tg.initDataUnsafe.user ? Number(tg.initDataUnsafe.user.id) : null;
-  if (realLeaders && realLeaders.length){
-    return realLeaders.map(x => ({ name: x.name, score: Number(x.best_score) || 0, me: myId !== null && Number(x.tg_id) === myId }));
+  const list = realLeaders[leadPeriod];
+  if (list && list.length){
+    return list.map(x => ({ name: x.name, score: Number(x.best_score) || 0, me: myId !== null && Number(x.tg_id) === myId }));
   }
-  return save.week.best ? [{ name: 'Ты', score: save.week.best, me: true }] : [];
+  return (leadPeriod === 'week' && save.week.best) ? [{ name: 'Ты', score: save.week.best, me: true }] : [];
 }
 function leadersUI(){
-  loadLeaders();
+  loadLeaders(leadPeriod);
   const L = leaders(), me = L.findIndex(x => x.me), up = me > 0 && L[me-1].score - L[me].score + 1;
-  const msg = !L.length ? (realLeadersLoading ? 'Загружаю таблицу лидеров…' : 'Пока нет результатов. Сыграй первым, чтобы занять 1-е место!')
-    : me < 0 ? 'Сыграй на этой неделе, чтобы попасть в таблицу.'
+  const tabs = el2('div', 'row'); tabs.style.cssText = 'display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 0 12px';
+  LEAD_PERIODS.forEach(p => {
+    const b = el2('button', 'act ' + (p === leadPeriod ? 'on' : 'own'), LEAD_TITLES[p]);
+    if (p === leadPeriod) b.disabled = true;
+    b.onclick = () => { audio(); setLeadPeriod(p) };
+    tabs.append(b);
+  });
+  const msg = !L.length ? (realLeadersLoading[leadPeriod] ? 'Загружаю таблицу лидеров…' : 'Пока нет результатов. Сыграй первым, чтобы занять 1-е место!')
+    : me < 0 ? 'Сыграй, чтобы попасть в таблицу.'
     : me === 0 ? 'Ты на первом месте.'
     : 'Ты на ' + (me+1) + '-м месте. До следующего ' + plural(up, 'нужно', 'нужно', 'нужно') + ' ещё ' + up + ' ' + plural(up, 'очко', 'очка', 'очков') + '.';
   const ol = el2('ol', 'lead', ...L.map((x, i) => el2('li', x.me ? 'me' : '', el2('span', '', i+1), x.name, el2('b', '', x.score))));
-  return [el2('p', 'hint', msg + ' Таблица обнуляется по понедельникам.'), ol] }
+  const wrap = el2('div', '', tabs, el2('p', 'hint', msg + ' ' + LEAD_RESET[leadPeriod]), ol);
+  let sx = 0, sy = 0;
+  wrap.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY }, { passive: true });
+  wrap.addEventListener('touchend', e => {
+    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4){
+      const i = LEAD_PERIODS.indexOf(leadPeriod);
+      const next = dx < 0 ? Math.min(2, i + 1) : Math.max(0, i - 1);
+      if (next !== i) setLeadPeriod(LEAD_PERIODS[next]);
+    }
+  }, { passive: true });
+  return [wrap];
+}
 
 function play(){ audio(); reset(); mode = 'play'; paused = false; P.wait = true;
   if (save.glass){ save.glass--; P.glass = true } if (save.spare){ save.spare--; P.spare = true } keep(); document.activeElement.blur(); show(null) }
@@ -702,5 +815,5 @@ today(); muteUI();
   s.onclick = end; addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') end() }, { once: true }); setTimeout(end, calm ? 600 : 1000) }
 let last = 0, acc = 0; function loop(t){ acc += Math.min(.05, (t-last)/1000); last = t; while (acc >= 1/120){ if (!paused) step(1/120); acc -= 1/120 } draw(); requestAnimationFrame(loop) } requestAnimationFrame(loop);
 </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6f042abddbf805b',t:'MTc5ODEyMjE3MA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6f042abddbf805b',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6f07e00ebf6414a',t:'MTc5ODEyNDYwMA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6f07e00ebf6414a',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
