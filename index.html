@@ -198,7 +198,7 @@ const TASKS = {   // max: засчитывается лучший результ
   combo:  { t: 'Поймай впритык 6 раз за игру', n: 6, pay: 15, max: true }
 };
 // Соперники вымышлены. Для настоящей таблицы замените leaders() запросом к вашему серверу.
-const RIVALS = [['Марина К.', 112], ['Артём', 94], ['Даша Л.', 81], ['Сергей П.', 67], ['Ника', 52], ['Илья', 41], ['Оля В.', 33], ['Тимур', 22], ['Лена', 14]];
+const RIVALS = [];
 const CAUSES = {
   road:  { t: 'Разбит экран',    d: 'Встретился с тротуаром. Поможет замена экрана.' },
   water: { t: 'Утонул в луже',   d: 'От воды чехол не спасает. Поможет чистка после влаги.' },
@@ -631,12 +631,39 @@ function shopUI(){
     el2('h3', 'sec', 'Чехлы'), el2('div', 'goods', ...SKINS.map((s, i) => [s, i]).sort((a, b) => a[0].price - b[0].price).map(([s, i]) => good('skins', s, i))),
     el2('h3', 'sec', 'Цвет iPhone 18 Pro'), el2('div', 'goods', ...COLORS.map((s, i) => good('colors', s, i)))] }
 
-function leaders(){ today(); return [...RIVALS.map(([name, score]) => ({ name, score })), ...(save.week.best ? [{ name: 'Ты', score: save.week.best, me: true }] : [])].sort((a, b) => b.score - a.score || (b.me ? 1 : -1)) }
+let realLeaders = null, realLeadersLoading = false, realLeadersAt = 0;
+function loadLeaders(){
+  if (!CONFIG.apiUrl || realLeadersLoading || (realLeaders && Date.now() - realLeadersAt < 15000)) return;
+  realLeadersLoading = true;
+  fetch(CONFIG.apiUrl + '?period=week&limit=50')
+    .then(r => r.json())
+    .then(d => {
+      if (d && Array.isArray(d.items)) {
+        realLeaders = d.items;
+        realLeadersAt = Date.now();
+        if (page === 'lead' && !$('sheet').hidden) render();
+      }
+    })
+    .catch(() => {})
+    .finally(() => { realLeadersLoading = false });
+}
+function leaders(){
+  today();
+  const myId = tg && tg.initDataUnsafe && tg.initDataUnsafe.user ? Number(tg.initDataUnsafe.user.id) : null;
+  if (realLeaders && realLeaders.length){
+    return realLeaders.map(x => ({ name: x.name, score: Number(x.best_score) || 0, me: myId !== null && Number(x.tg_id) === myId }));
+  }
+  return save.week.best ? [{ name: 'Ты', score: save.week.best, me: true }] : [];
+}
 function leadersUI(){
+  loadLeaders();
   const L = leaders(), me = L.findIndex(x => x.me), up = me > 0 && L[me-1].score - L[me].score + 1;
-  const msg = me < 0 ? 'Сыграй на этой неделе, чтобы попасть в таблицу.' : me === 0 ? 'Ты на первом месте.' : 'Ты на ' + (me+1) + '-м месте. До следующего ' + plural(up, 'нужно', 'нужно', 'нужно') + ' ещё ' + up + ' ' + plural(up, 'очко', 'очка', 'очков') + '.';
+  const msg = !L.length ? (realLeadersLoading ? 'Загружаю таблицу лидеров…' : 'Пока нет результатов. Сыграй первым, чтобы занять 1-е место!')
+    : me < 0 ? 'Сыграй на этой неделе, чтобы попасть в таблицу.'
+    : me === 0 ? 'Ты на первом месте.'
+    : 'Ты на ' + (me+1) + '-м месте. До следующего ' + plural(up, 'нужно', 'нужно', 'нужно') + ' ещё ' + up + ' ' + plural(up, 'очко', 'очка', 'очков') + '.';
   const ol = el2('ol', 'lead', ...L.map((x, i) => el2('li', x.me ? 'me' : '', el2('span', '', i+1), x.name, el2('b', '', x.score))));
-  return [el2('p', 'demo', 'Демо: соперники вымышлены. Настоящие игроки появятся после подключения сервера.'), el2('p', 'hint', msg + ' Таблица обнуляется по понедельникам.'), ol] }
+  return [el2('p', 'hint', msg + ' Таблица обнуляется по понедельникам.'), ol] }
 
 function play(){ audio(); reset(); mode = 'play'; paused = false; P.wait = true;
   if (save.glass){ save.glass--; P.glass = true } if (save.spare){ save.spare--; P.spare = true } keep(); document.activeElement.blur(); show(null) }
@@ -675,5 +702,5 @@ today(); muteUI();
   s.onclick = end; addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') end() }, { once: true }); setTimeout(end, calm ? 600 : 1000) }
 let last = 0, acc = 0; function loop(t){ acc += Math.min(.05, (t-last)/1000); last = t; while (acc >= 1/120){ if (!paused) step(1/120); acc -= 1/120 } draw(); requestAnimationFrame(loop) } requestAnimationFrame(loop);
 </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6f026351ad523a0',t:'MTc5ODEyMTAwNA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6f026351ad523a0',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6f03efbe87d23a0',t:'MTc5ODEyMjAxOQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6f03efbe87d23a0',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
