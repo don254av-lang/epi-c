@@ -165,7 +165,7 @@ button:focus-visible{outline:3px solid #2f7fd0;outline-offset:3px}
 const CONFIG = {
   bookingUrl: '',                  // ссылка на запись, например https://t.me/ваш_бот?start=repair
   gameUrl: '',                     // ссылка на игру, например https://t.me/ваш_бот/game (сервер подставит сам из GAME_URL)
-  apiUrl: '',                      // адрес сервера, если он на другом домене; пусто = тот же домен
+  apiUrl: 'https://script.google.com/macros/s/AKfycbxiQHMdrTSJMCJOlSJGRZB_81csSkQlqNgfpkWaR6tR9l6ifqmf2Zo_q9fWJdMRkXbq/exec', // Google Apps Script Web App URL
   inviteReward: 20,                // винтиков за друга; начисляет сервер, там то же число в REWARD
   coupons: [                       // от большего к меньшему
     { score: 80, percent: 15 }, { score: 40, percent: 10 }, { score: 15, percent: 5 }
@@ -227,8 +227,35 @@ function initTG(){
   const m = /(?:^|_)score_(\d{1,5})$/.exec(tg.initDataUnsafe.start_param || '');
   if (m) { $('challenge').textContent = 'Друг набрал ' + m[1] + '. Сможешь больше?'; $('challenge').hidden = false; resize() }
   refCall('').then(() => { if (!$('menu').hidden) menuUI(); if (!$('sheet').hidden && page === 'tasks') render() });
+  gsSync();
 }
 { const s = document.createElement('script'); s.src = 'https://telegram.org/js/telegram-web-app.js'; s.async = true; s.onload = initTG; document.head.append(s) }
+/* ───────── GOOGLE SHEETS SYNC (Apps Script) ───────── */
+let gsSyncTimer = 0;
+function gsPost(payload){
+  if (!CONFIG.apiUrl || !tg || !tg.initData) return Promise.resolve(null);
+  return fetch(CONFIG.apiUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(Object.assign({ initData: tg.initData }, payload)),
+  }).then(r => r.json()).catch(() => null);
+}
+function gsSync(){
+  clearTimeout(gsSyncTimer);
+  gsSyncTimer = setTimeout(() => {
+    gsPost({
+      action: 'sync',
+      best,
+      coins: save.coins || 0,
+      skin: skin || 0,
+      color: color || 0,
+      state: save,
+    });
+  }, 600);
+}
+function gsScore(sc){
+  gsPost({ action: 'score', score: sc, coins_earned: 0, duration_sec: 0 });
+}
 /* ───────── ПРИГЛАШЕНИЯ: ссылку и число друзей знает сервер (server/server.py) ───────── */
 let ref = null, refState = 'demo';   // demo | wait | ok | fail
 async function refCall(path){
@@ -247,7 +274,7 @@ const plural = (n, a, b, c) => n%10 === 1 && n%100 !== 11 ? a : n%10 > 1 && n%10
 const save = Object.assign({ coins: 0, skins: null, colors: [0], glass: 0, spare: 0, day: null, week: null }, store.get('save', {}));
 if (!save.skins) save.skins = [0, ...[20, 45, 80].flatMap((need, i) => best >= need ? [i+1] : [])];   // чехлы, открытые рекордом раньше, остаются
 if (!save.skins.includes(skin)) skin = 0; if (!save.colors.includes(color)) color = 0;
-const keep = () => store.set('save', save);
+const keep = () => { store.set('save', save); gsSync() };
 function today(){
   const k = dayKey(new Date());
   if (!save.day || save.day.k !== k){ const pool = Object.keys(TASKS).filter(t => t !== 'visit'), pick = []; let s = +k.replace(/-/g, '');
@@ -614,7 +641,7 @@ function leadersUI(){
 function play(){ audio(); reset(); mode = 'play'; paused = false; P.wait = true;
   if (save.glass){ save.glass--; P.glass = true } if (save.spare){ save.spare--; P.spare = true } keep(); document.activeElement.blur(); show(null) }
 function finish(){
-  const old = best, c = CAUSES[P.cause], rec = score > old; if (rec) store.set('best', best = score); mode = 'over';
+  const old = best, c = CAUSES[P.cause], rec = score > old; if (rec) store.set('best', best = score); mode = 'over'; gsScore(score);
   const pay = run.screws + Math.floor(score/5); save.coins += pay; today(); save.week.best = Math.max(save.week.best, score);
   progress('games', 1); progress('score', score); progress('screws', run.screws); progress('low', run.low); progress('combo', run.low); progress('cat', run.cat); keep();
   $('fc').textContent = '+' + pay; $('fcl').textContent = plural(pay, 'винтик', 'винтика', 'винтиков');
