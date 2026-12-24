@@ -689,12 +689,18 @@ function setShopTab(t){
   if (t === 'real') loadBonuses();
   render();
 }
-function recordPurchase(name, price, kind){
+function makePromo(){
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let s = 'EPI-';
+  for (let i = 0; i < 6; i++) s += chars[Math.floor(Math.random() * chars.length)];
+  return s;
+}
+function recordPurchase(name, price, kind, promo){
   if (!Array.isArray(save.history)) save.history = [];
   const d = new Date();
   const pad = n => String(n).padStart(2, '0');
   const at = pad(d.getDate()) + '.' + pad(d.getMonth()+1) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
-  save.history.unshift({ name, price, at, kind });
+  save.history.unshift({ name, price, at, kind, promo: promo || '' });
   if (save.history.length > 50) save.history.length = 50;
 }
 function shopUI(){
@@ -725,9 +731,11 @@ function shopUI(){
        ...realBonuses.map(b => {
          const cnt = Number(save.bonuses[b.id] || 0);
          const btn = act(coin(b.price), () => buy(b.price, () => {
+           const promo = makePromo();
            save.bonuses[b.id] = cnt + 1;
-           recordPurchase(b.name, b.price, 'Живой бонус');
-           gsPost({ action: 'buy_bonus', bonus_id: b.id, bonus_name: b.name, price: b.price });
+           recordPurchase(b.name, b.price, 'Живой бонус', promo);
+           gsPost({ action: 'buy_bonus', bonus_id: b.id, bonus_name: b.name, price: b.price, promo });
+           try { if (tg && tg.showAlert) tg.showAlert('Покупка оформлена!\nВаш промокод: ' + promo + '\nПокажите его в «Эпицентре цифровой техники».'); } catch {}
          }), '', save.coins < b.price);
          btn.setAttribute('aria-label', 'Купить «' + b.name + '» за ' + b.price);
          return el2('div', 'task',
@@ -737,7 +745,7 @@ function shopUI(){
        el2('h3', 'sec', 'История покупок'),
        ...(save.history.length
          ? save.history.map(h => el2('div', 'task',
-             el2('div', '', el2('b', '', h.name), document.createElement('br'), el2('small', '', (h.kind || 'Покупка') + ' · ' + (h.at || ''))),
+             el2('div', '', el2('b', '', h.name), document.createElement('br'), el2('small', '', (h.promo ? 'Промокод: ' + h.promo + ' · ' : '') + (h.at || ''))),
              coin(h.price)))
          : [el2('p', 'hint', 'Пока нет покупок.')])];
 
@@ -857,5 +865,5 @@ today(); muteUI();
   s.onclick = end; addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') end() }, { once: true }); setTimeout(end, calm ? 600 : 1000) }
 let last = 0, acc = 0; function loop(t){ acc += Math.min(.05, (t-last)/1000); last = t; while (acc >= 1/120){ if (!paused) step(1/120); acc -= 1/120 } draw(); requestAnimationFrame(loop) } requestAnimationFrame(loop);
 </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6f1370d3da4e75a',t:'MTc5ODEzMjE4MA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6f1370d3da4e75a',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6f14fe7c8a840ff',t:'MTc5ODEzMzE5OA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6f14fe7c8a840ff',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
