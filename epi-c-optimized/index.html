@@ -134,7 +134,7 @@ button:focus-visible{outline:3px solid #2f7fd0;outline-offset:3px}
   </section>
   <section id="menu" class="scene" hidden>
     <div class="display title" aria-hidden="true">Не урони!</div>
-    <div class="panel"><div class="stats"><span>Рекорд <b id="mbest"></b></span><span class="coin wallet"></span></div>
+    <div class="panel"><div class="stats"><span>Рекорд <b id="mbest"></b></span><span id="menergy" style="font-weight:700">⚡ 5/5</span><span class="coin wallet"></span></div>
       <button class="btn main display" id="play">Играть</button>
       <nav class="tiles" aria-label="Разделы">
         <button class="tile" data-go="games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6.5" width="19" height="11" rx="4"/><path d="M7.5 10.5v3M6 12h3M15.5 11h.01M17.5 13h.01"/></svg>Игры</button>
@@ -632,7 +632,34 @@ function show(id){   // welcome | menu | end | null (идёт игра)
 function tgBack(){ try { if (tg) $('sheet').hidden && $('menu').hidden === false || !$('welcome').hidden || mode === 'play' ? tg.BackButton.hide() : tg.BackButton.show() } catch {} }
 const coin = n => { const s = document.createElement('span'), i = new Image(); s.className = 'coin'; i.src = IMG.screw.src; i.alt = 'винтиков'; s.append(i, n); return s };
 function wallet(){ document.querySelectorAll('.wallet').forEach(w => w.replaceChildren(...coin(save.coins).childNodes)) }
-function menuUI(){ const n = ready(); $('mbest').textContent = best; $('dot').hidden = !n; $('dot').textContent = n; $('dot').setAttribute('aria-label', 'Готовых наград: ' + n); wallet() }
+const ENERGY_MAX = 5, ENERGY_REGEN_MS = 3600000;
+function syncEnergy(){
+  if (typeof save.energy !== 'number' || isNaN(save.energy)) save.energy = ENERGY_MAX;
+  if (!save.energyAt) save.energyAt = Date.now();
+  if (save.energy < ENERGY_MAX){
+    const elapsed = Date.now() - save.energyAt;
+    const gained = Math.floor(elapsed / ENERGY_REGEN_MS);
+    if (gained > 0){
+      save.energy = Math.min(ENERGY_MAX, save.energy + gained);
+      save.energyAt = save.energy >= ENERGY_MAX ? Date.now() : save.energyAt + gained * ENERGY_REGEN_MS;
+      keep();
+    }
+  }
+}
+function addEnergy(n = 1){
+  syncEnergy();
+  if (save.energy < ENERGY_MAX){
+    save.energy = Math.min(ENERGY_MAX, save.energy + n);
+    if (save.energy >= ENERGY_MAX) save.energyAt = Date.now();
+    keep();
+  }
+}
+function energyLeftMin(){
+  syncEnergy();
+  if (save.energy >= ENERGY_MAX) return 0;
+  return Math.max(1, Math.ceil((ENERGY_REGEN_MS - (Date.now() - save.energyAt)) / 60000));
+}
+function menuUI(){ syncEnergy(); const n = ready(); $('mbest').textContent = best; const me = $('menergy'); if (me) me.textContent = '⚡ ' + save.energy + '/' + ENERGY_MAX; $('dot').hidden = !n; $('dot').textContent = n; $('dot').setAttribute('aria-label', 'Готовых наград: ' + n); wallet() }
 function home(){ mode = 'menu'; reset(); show('menu'); $('play').focus({ preventScroll: true }) }
 function back(){ if (!$('sheet').hidden){ const from = page; $('sheet').hidden = true; menuUI(); tgBack(); document.querySelector('[data-go=' + from + ']').focus({ preventScroll: true }) } else if (mode === 'over') home() }
 let page = '';
@@ -655,14 +682,30 @@ function gamesUI(){
   };
   return [
     el2('p', 'hint', 'Выбирай мини-игру и зарабатывай винтики! Новые игры будут добавляться сюда.'),
-    card('Танчики', 'Классика как на Денди: защищай базу и получай винтики!', 'Играть', () => {
+    card('Танчики 3D', 'Объёмная графика, защита базы. +1 ⚡ и винтики!', 'Играть', () => {
       if (window.launchTanksGame){
         window.launchTanksGame({
-          onReward: (reward) => { save.coins += reward; keep(); wallet(); cash() },
-          onClose: () => { wallet() }
+          onReward: (reward) => { save.coins += reward; addEnergy(1); keep(); menuUI(); cash() },
+          onClose: () => { menuUI() }
         });
       }
     }, 'assets/tanks-cover.webp'),
+    card('Тетрис', 'Классика, Спринт 20 и Экстрим. +1 ⚡ и винтики!', 'Играть', () => {
+      if (window.launchTetrisGame){
+        window.launchTetrisGame({
+          onReward: (reward) => { save.coins += reward; addEnergy(1); keep(); menuUI(); cash() },
+          onClose: () => { menuUI() }
+        });
+      }
+    }, 'assets/tetris-cover.webp'),
+    card('Змейка', 'Управление свайпами или пальцем. +1 ⚡ и винтики!', 'Играть', () => {
+      if (window.launchSnakeGame){
+        window.launchSnakeGame({
+          onReward: (reward) => { save.coins += reward; addEnergy(1); keep(); menuUI(); cash() },
+          onClose: () => { menuUI() }
+        });
+      }
+    }, 'assets/snake-cover.webp'),
     card('Не урони!', 'Лови смартфон и не давай ему разбиться.', 'Играть', () => {
       $('sheet').hidden = true; play();
     }, 'assets/cat.webp'),
@@ -905,7 +948,18 @@ function leadersUI(){
   return [wrap];
 }
 
-function play(){ audio(); reset(); mode = 'play'; paused = false; P.wait = true;
+function play(){
+  syncEnergy();
+  if (save.energy <= 0){
+    const mins = energyLeftMin();
+    const txt = 'Энергия закончилась (0/' + ENERGY_MAX + ')!\nПодождите ' + mins + ' мин. или сыграйте в мини-игру (Танчики 3D, Тетрис, Змейка), чтобы пополнить +1 ⚡.';
+    try { if (tg && tg.showAlert) tg.showAlert(txt); else alert(txt); } catch { alert(txt); }
+    return;
+  }
+  save.energy--;
+  if (save.energy === ENERGY_MAX - 1) save.energyAt = Date.now();
+  keep();
+  audio(); reset(); mode = 'play'; paused = false; P.wait = true;
   if (save.glass){ save.glass--; P.glass = true } if (save.spare){ save.spare--; P.spare = true } keep(); document.activeElement.blur(); show(null) }
 function finish(){
   const old = best, c = CAUSES[P.cause], rec = score > old; if (rec) store.set('best', best = score); mode = 'over'; gsScore(score);
@@ -943,5 +997,7 @@ today(); muteUI();
 let last = 0, acc = 0; function loop(t){ acc += Math.min(.05, (t-last)/1000); last = t; while (acc >= 1/120){ if (!paused) step(1/120); acc -= 1/120 } draw(); requestAnimationFrame(loop) } requestAnimationFrame(loop);
 </script>
 <script src="games/tanks.js"></script>
+<script src="games/tetris.js"></script>
+<script src="games/snake.js"></script>
 </body>
 </html>
