@@ -151,7 +151,7 @@
     let best = Number(localStorage.getItem('epic_snake_best') || 0);
     bestEl.textContent = best;
 
-    let snake, dir, dirQueue, items, particles, popups, score, timer, over, lastTime, clock = 0;
+    let snake, prevSnake, dir, dirQueue, items, particles, popups, score, timer, over, lastTime, clock = 0;
 
     function spawnItem(forceBonus){
       for (let i = 0; i < 200; i++){
@@ -168,6 +168,7 @@
 
     function reset(){
       snake = [{ x: 8, y: 8 }, { x: 7, y: 8 }, { x: 6, y: 8 }];
+      prevSnake = snake.map(s => ({ ...s }));
       dir = { x: 1, y: 0 };
       dirQueue = [];
       items = [];
@@ -216,11 +217,12 @@
         }
       }
 
-      const speed = Math.max(0.095, 0.175 - score * 0.002);
+      const speed = Math.max(0.11, 0.19 - score * 0.002);
       timer += dt;
       if (timer < speed) return;
-      timer = 0;
+      timer -= speed;
 
+      prevSnake = snake.map(s => ({ ...s }));
       if (dirQueue.length) dir = dirQueue.shift();
       const head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
 

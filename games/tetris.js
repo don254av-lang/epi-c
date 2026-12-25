@@ -66,7 +66,7 @@
 
       <div style="position:relative;display:flex;align-items:flex-start;gap:10px">
         <div style="position:relative;border:2px solid rgba(192,132,252,.35);border-radius:14px;overflow:hidden;background:#090d1a;box-shadow:0 20px 44px rgba(0,0,0,.65)">
-          <canvas id="tt-cv" width="${W}" height="${H}" style="width:min(62vw,240px);height:auto;display:block;touch-action:none"></canvas>
+          <canvas id="tt-cv" width="${W}" height="${H}" style="height:min(58dvh,440px);width:auto;max-width:64vw;display:block;touch-action:none"></canvas>
           <div id="tt-msg" hidden style="position:absolute;inset:0;background:rgba(8,12,22,.88);backdrop-filter:blur(6px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;text-align:center">
             <div id="tt-msg-title" style="font-family:Dela,Arial Black,sans-serif;font-size:22px;color:#ffcb2e">ИГРА ОКОНЧЕНА</div>
             <div id="tt-msg-sub" style="font-size:14px;color:#d6e0ee;white-space:pre-line"></div>
