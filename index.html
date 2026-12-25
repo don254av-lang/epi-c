@@ -41,7 +41,7 @@ button:focus-visible{outline:3px solid #2f7fd0;outline-offset:3px}
 .coin{display:inline-flex;align-items:center;gap:5px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 .coin img{width:27px;height:17px;object-fit:contain}
 #play{font-size:21px;min-height:62px}
-.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
 .tile{position:relative;background:#edf3f7;border-radius:14px;min-height:76px;padding:11px 2px 9px;font-size:14px;font-weight:600;display:grid;justify-items:center;align-content:center;gap:5px}
 .tile:active{background:#dde8ef}
 .tile svg{width:27px;height:27px}
@@ -137,6 +137,7 @@ button:focus-visible{outline:3px solid #2f7fd0;outline-offset:3px}
     <div class="panel"><div class="stats"><span>Рекорд <b id="mbest"></b></span><span class="coin wallet"></span></div>
       <button class="btn main display" id="play">Играть</button>
       <nav class="tiles" aria-label="Разделы">
+        <button class="tile" data-go="games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6.5" width="19" height="11" rx="4"/><path d="M7.5 10.5v3M6 12h3M15.5 11h.01M17.5 13h.01"/></svg>Игры</button>
         <button class="tile" data-go="tasks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4.5" width="16" height="16.5" rx="3"/><path d="M8.5 2.5v4M15.5 2.5v4M8 13.5l3 3 5-5.5"/></svg>Задания<span id="dot" hidden></span></button>
         <button class="tile" data-go="shop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l1 12.5H4z"/><path d="M8.5 10.5V7a3.5 3.5 0 0 1 7 0v3.5"/></svg>Магазин</button>
         <button class="tile" data-go="leaders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 3.5h9V10a4.5 4.5 0 0 1-9 0zM7.5 5.5H4c0 3.500 1.200 5 3.800 5.300M16.500 5.500H20c0 3.500-1.200 5-3.800 5.300M12 14.500V18M8 20.500h8"/></svg>Лидеры</button>
@@ -635,10 +636,38 @@ function menuUI(){ const n = ready(); $('mbest').textContent = best; $('dot').hi
 function home(){ mode = 'menu'; reset(); show('menu'); $('play').focus({ preventScroll: true }) }
 function back(){ if (!$('sheet').hidden){ const from = page; $('sheet').hidden = true; menuUI(); tgBack(); document.querySelector('[data-go=' + from + ']').focus({ preventScroll: true }) } else if (mode === 'over') home() }
 let page = '';
-function open(p){ page = p; if (p === 'tasks' && tg) refCall('').then(() => { if (page === 'tasks' && !$('sheet').hidden) render() }); $('stitle').textContent = { tasks: 'Задания дня', shop: 'Магазин', leaders: 'Лидеры недели' }[p]; $('sheet').hidden = false; render(); $('body').scrollTop = 0; $('back').focus({ preventScroll: true }); tgBack() }
+function open(p){ page = p; if (p === 'tasks' && tg) refCall('').then(() => { if (page === 'tasks' && !$('sheet').hidden) render() }); $('stitle').textContent = { games: 'Игры', tasks: 'Задания дня', shop: 'Магазин', leaders: 'Лидеры недели' }[p]; $('sheet').hidden = false; render(); $('body').scrollTop = 0; $('back').focus({ preventScroll: true }); tgBack() }
 function el2(tag, cls, ...kids){ const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e }
 function act(label, fn, cls = '', off = false){ const b = el2('button', 'act ' + cls, ...[].concat(label)); b.disabled = off; b.onclick = () => { audio(); fn(); keep(); render(); $('back').focus({ preventScroll: true }) }; return b }
-function render(){ wallet(); $('body').replaceChildren(...({ tasks: tasksUI, shop: shopUI, leaders: leadersUI }[page])()) }
+function render(){ wallet(); $('body').replaceChildren(...({ games: gamesUI, tasks: tasksUI, shop: shopUI, leaders: leadersUI }[page])()) }
+function gamesUI(){
+  const card = (title, desc, btnLabel, fn, cover) => {
+    const img = document.createElement('img');
+    img.src = cover;
+    img.alt = title;
+    img.style.cssText = 'width:68px;height:68px;border-radius:12px;object-fit:cover;flex:none;background:#10182a';
+    const b = el2('button', 'act', btnLabel);
+    b.onclick = () => { audio(); fn() };
+    const row = el2('div', 'task');
+    row.style.cssText = 'display:grid;grid-template-columns:68px 1fr auto;gap:12px;align-items:center';
+    row.append(img, el2('div', '', el2('b', '', title), document.createElement('br'), el2('small', '', desc)), b);
+    return row;
+  };
+  return [
+    el2('p', 'hint', 'Выбирай мини-игру и зарабатывай винтики! Новые игры будут добавляться сюда.'),
+    card('Танчики', 'Классика как на Денди: защищай базу и получай винтики!', 'Играть', () => {
+      if (window.launchTanksGame){
+        window.launchTanksGame({
+          onReward: (reward) => { save.coins += reward; keep(); wallet(); cash() },
+          onClose: () => { wallet() }
+        });
+      }
+    }, 'assets/tanks-cover.webp'),
+    card('Не урони!', 'Лови смартфон и не давай ему разбиться.', 'Играть', () => {
+      $('sheet').hidden = true; play();
+    }, 'assets/cat.webp'),
+  ];
+}
 function cash(){ tone(660, 990, .1, 'sine', .15); tone(990, 1480, .16, 'sine', .15, .09); haptic('medium') }
 
 function inviteUI(){
@@ -913,5 +942,6 @@ today(); muteUI();
   s.onclick = end; addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') end() }, { once: true }); setTimeout(end, calm ? 600 : 1000) }
 let last = 0, acc = 0; function loop(t){ acc += Math.min(.05, (t-last)/1000); last = t; while (acc >= 1/120){ if (!paused) step(1/120); acc -= 1/120 } draw(); requestAnimationFrame(loop) } requestAnimationFrame(loop);
 </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6f20ede7d0fa14c',t:'MTc5ODE0MTAxOQ=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6f20ede7d0fa14c',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script src="games/tanks.js"></script>
+</body>
 </html>
