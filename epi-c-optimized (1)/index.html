@@ -1,0 +1,947 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Не урони! Эпицентр цифровой техники</title>
+<style>
+@font-face{font-family:Dela;font-weight:400;font-display:swap;src:url(assets/dela-1.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:Dela;font-weight:400;font-display:swap;src:url(assets/dela-2.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F,U+2212}
+@font-face{font-family:Onest;font-weight:100 900;font-display:swap;src:url(assets/onest-1.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:Onest;font-weight:100 900;font-display:swap;src:url(assets/onest-2.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F,U+2212}
+:root{--ink:#1b2436;--wall:#8d9a9f;--road:#3d4658;--sun:#ffcb2e;--red:#ef4b32;--paper:#fff;--muted:#59657a}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:#20262d;color:var(--ink);font-family:Onest,system-ui,sans-serif;overscroll-behavior:none;-webkit-user-select:none;user-select:none}
+#stage{position:relative;height:100%;max-width:min(100%,54vh);margin:0 auto;overflow:hidden;background:var(--wall)}
+@media (max-width:520px){#stage{max-width:none}}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid #2f7fd0;outline-offset:3px}
+[hidden]{display:none!important}
+.display{font-family:Dela,"Arial Black",sans-serif;font-weight:400}
+#hud{color:#fff;text-shadow:0 2px 14px rgba(8,14,22,.55)}
+#hud{position:absolute;inset:0;pointer-events:none;padding:calc(10px + env(safe-area-inset-top)) 16px}
+#score{font-size:50px;line-height:1;text-align:center;font-variant-numeric:tabular-nums}
+#st{position:absolute;left:12px;top:calc(10px + env(safe-area-inset-top));display:grid;gap:4px;justify-items:start;text-shadow:none}
+#st span{background:rgba(16,22,30,.62);border-radius:8px;padding:2px 8px;font-size:13px;font-weight:600}
+#mute{position:absolute;z-index:5;top:calc(12px + env(safe-area-inset-top));right:12px;width:44px;height:44px;border-radius:12px;background:rgba(16,22,30,.62);color:#fff;display:grid;place-items:center}
+#mute svg{width:22px;height:22px}
+#mute[aria-pressed=true] .on{display:none}#mute[aria-pressed=false] .off{display:none}
+#stage{container-type:inline-size}
+.scene{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none;color:#fff;padding:calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom))}
+.scene .title{font-size:clamp(34px,11cqw,54px);line-height:44px;white-space:nowrap;letter-spacing:-.02em;padding-left:4px;text-shadow:0 2px 14px rgba(8,14,22,.55)}
+.panel{pointer-events:auto;color:var(--ink);background:var(--paper);border-radius:20px;padding:18px 16px 16px;animation:up .38s cubic-bezier(.2,.9,.3,1)}
+.panel h2{font-size:25px;line-height:1.15;overflow-wrap:anywhere}
+.panel p{font-size:16px;line-height:1.4;margin:8px 0 14px}
+#challenge{background:#edf3f7;border-radius:12px;padding:10px 12px;margin-bottom:12px;font-weight:600;font-size:15px}
+.btn{display:block;width:100%;min-height:54px;border-radius:14px;padding:12px 14px;font-weight:700;font-size:17px}
+.btn.main{background:var(--sun)}.btn.main:active{background:#efb80f}
+.btn.dark{background:var(--ink);color:#fff}.btn.line{background:#edf3f7}
+.stats{display:flex;justify-content:space-between;align-items:center;margin:-2px 2px 12px;font-size:16px;font-weight:600}
+.coin{display:inline-flex;align-items:center;gap:5px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.coin img{width:27px;height:17px;object-fit:contain}
+#play{font-size:21px;min-height:62px}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+.tile{position:relative;background:#edf3f7;border-radius:14px;min-height:76px;padding:11px 2px 9px;font-size:14px;font-weight:600;display:grid;justify-items:center;align-content:center;gap:5px}
+.tile:active{background:#dde8ef}
+.tile svg{width:27px;height:27px}
+#dot{position:absolute;top:-5px;right:-3px;min-width:24px;height:24px;border-radius:12px;padding:0 6px;background:#d6361f;color:#fff;font-size:13px;line-height:24px;font-weight:700}
+/* заставка */
+#splash{position:absolute;inset:0;z-index:20;background:#10182a;color:#eef4fb;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4vh;padding:20px;cursor:pointer;transition:opacity .42s ease-in,transform .42s ease-in}
+#splash.bye{opacity:0;transform:scale(1.12);pointer-events:none}
+#emblem{width:min(68%,42vh);overflow:visible}#word{width:min(74%,46vh);overflow:visible}
+#emblem .pc,#emblem .core,#emblem .wave{transform-origin:6220px 5810px}
+.pc{animation:turn .95s var(--d) cubic-bezier(.16,.9,.25,1) both}
+/* белая заплатка закрывает импульс и сползает слева направо: он будто пробегает по диску */
+.beat{fill:none;stroke:currentColor;stroke-width:420;stroke-linejoin:round;stroke-dasharray:100 200;animation:draw .6s .85s cubic-bezier(.5,0,.3,1) both}
+.core{animation:pop .5s .38s cubic-bezier(.2,1.2,.4,1) both,thump .34s 1.12s ease-out}
+.wave{fill:none;stroke:currentColor;stroke-width:60;opacity:0;animation:wave 1.25s 1.14s cubic-bezier(.15,.6,.4,1)}.w2{animation-delay:1.3s}.w3{animation-delay:1.46s}
+#word path{animation:rise .42s calc(1.16s + var(--i)*.035s) cubic-bezier(.2,.9,.3,1) both}.l2 path{animation-delay:calc(1.42s + var(--i)*.018s)!important}
+@keyframes turn{from{transform:rotate(var(--a)) scale(1.7);opacity:0}}
+@keyframes pop{from{transform:scale(0)}}
+@keyframes thump{35%{transform:scale(1.13)}}
+@keyframes draw{from{stroke-dashoffset:0}to{stroke-dashoffset:-101}}
+@keyframes wave{from{transform:scale(1);opacity:.75}to{transform:scale(4.2);opacity:0}}
+@keyframes rise{from{transform:translateY(22px);opacity:0}}
+/* разделы */
+#sheet{position:absolute;inset:0;z-index:6;background:#e6edf2;display:flex;flex-direction:column;animation:side .24s ease-out}
+@keyframes side{from{transform:translateX(28px);opacity:0}}
+#sheet header{flex:none;display:flex;align-items:center;gap:10px;padding:calc(12px + env(safe-area-inset-top)) 16px 12px 12px}
+#back{width:44px;height:44px;border-radius:12px;background:var(--paper);display:grid;place-items:center;flex:none}#back svg{width:22px;height:22px}
+#sheet h2{font-size:23px;line-height:1.1;flex:1;min-width:0}
+#body{flex:1;overflow-y:auto;padding:4px 12px calc(20px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.hint{font-size:15px;line-height:1.4;color:#465266;margin:0 4px 12px}
+.task{background:var(--paper);border-radius:16px;padding:14px 16px;margin-bottom:8px;display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center}
+.task b{font-size:17px;line-height:1.25}
+.task .bar{height:8px;border-radius:4px;background:#e1e9ee;overflow:hidden;margin-top:9px}.task .bar i{display:block;height:100%;border-radius:4px;background:#2c8a4b}
+.task small{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+.act{min-height:44px;border-radius:12px;padding:8px 12px;font-weight:700;font-size:15px;background:var(--sun);display:inline-flex;align-items:center;justify-content:center;gap:5px}
+.act:disabled{background:#e1e9ee;color:var(--muted);cursor:default}.act.on:disabled{background:var(--ink);color:#fff}.act.own{background:#d3e0e8}
+.act:disabled img{opacity:.55}
+.sec{font-size:18px;font-weight:700;margin:18px 4px 10px}.sec:first-of-type{margin-top:4px}
+.goods{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.good{background:var(--paper);border-radius:16px;padding:12px;display:grid;justify-items:center;gap:8px;font-weight:600;font-size:16px}
+.good canvas{position:static;width:92px;height:134px;pointer-events:none}.good .act{width:100%}
+#invite{grid-template-columns:1fr}
+#invite .link{background:#edf3f7;border-radius:10px;padding:10px 12px;font-size:14px;overflow-wrap:anywhere;margin-top:8px;-webkit-user-select:text;user-select:text}
+#invite .row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}#invite .row .wide{grid-column:1/-1}
+#invite .top{display:flex;justify-content:space-between;gap:12px}#invite small{line-height:1.4}#invite .say{font-size:14px;line-height:1.4;font-weight:500;margin-top:4px}
+.boost{grid-template-columns:auto 1fr auto}.boost svg{width:34px;height:34px}
+.lead{list-style:none;padding:0;background:var(--paper);border-radius:16px;overflow:hidden}
+.lead li{display:grid;grid-template-columns:34px 1fr auto;gap:8px;align-items:center;padding:0 16px;min-height:50px;font-size:17px;font-weight:500;border-top:1px solid #e6edf2}
+.lead li:first-child{border:0}.lead span,.lead b{font-variant-numeric:tabular-nums}.lead span{color:var(--muted);font-weight:700}.lead b{font-weight:700}
+.lead li.me{background:var(--sun);font-weight:700;border-color:transparent}.lead li.me span{color:var(--ink)}
+.demo{background:var(--ink);color:#fff;border-radius:14px;padding:12px 16px;font-size:15px;line-height:1.4;margin-bottom:12px}
+#end{position:absolute;inset:0;display:flex;align-items:flex-end;padding:12px 12px calc(12px + env(safe-area-inset-bottom));overflow:auto}
+#ticket{width:100%;margin-top:auto;background:var(--paper);border-radius:20px;padding:20px 18px 16px;animation:up .38s cubic-bezier(.2,.9,.3,1)}
+@keyframes up{from{transform:translateY(105%)}}
+#ticket h2{font-size:27px;line-height:1.1}
+#cause{margin-top:6px;font-size:16px;line-height:1.4;color:var(--muted)}
+.nums{display:flex;gap:24px;margin:14px 0}
+.nums b{display:block;font-size:34px;line-height:1.05;font-variant-numeric:tabular-nums}
+.nums span{font-size:14px;color:var(--muted);font-weight:500}
+#coupon{position:relative;background:var(--sun);border-radius:12px;padding:12px 16px;margin-bottom:12px;font-weight:600;line-height:1.35;font-size:15px}
+#coupon.none{background:#edf3f7}
+#coupon b{font-size:20px;display:block;margin-bottom:2px}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}.acts .main{grid-column:1/-1}
+.acts .btn{font-size:15px;min-height:50px}.acts .main{font-size:18px;min-height:56px}
+#note{font-size:14px;line-height:1.4;margin-top:10px;font-weight:500}
+@media (max-height:600px){.panel{padding:12px}.panel p{font-size:15px;margin:6px 0 10px}#play{min-height:54px}.tile{min-height:66px;padding:7px 2px}#ticket{padding:14px 14px 12px}.nums{margin:8px 0}#coupon{padding:9px 14px;margin-bottom:8px}}
+@media (prefers-reduced-motion:reduce){#ticket,.panel,#sheet,#splash *{animation:none!important}.beat{display:none}#splash{transition:opacity .3s}#splash.bye{transform:none}}
+</style>
+</head>
+<body>
+<main id="stage">
+  <canvas id="c" aria-label="Игровое поле: тапайте по телефону, чтобы он не упал"></canvas>
+  <div id="hud" hidden><div id="score" class="display">0</div><div id="st"><span id="sc">Чехол</span><span id="sg">Стекло</span></div></div>
+  <button id="mute" aria-label="Выключить звук" aria-pressed="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5z" fill="currentColor"/><path class="on" d="M15.5 9a4.5 4.5 0 0 1 0 6M18.3 6.3a8.5 8.5 0 0 1 0 11.4"/><path class="off" d="m16 9.5 5 5m0-5-5 5"/></svg>
+  </button>
+  <div id="splash" role="img" aria-label="Эпицентр цифровой техники">
+    <svg id="emblem" viewBox="0 0 10710 10630" fill="currentColor" fill-rule="evenodd" aria-hidden="true">
+      <circle class="wave" cx="6220" cy="5810" r="1910"/><circle class="wave w2" cx="6220" cy="5810" r="1910"/><circle class="wave w3" cx="6220" cy="5810" r="1910"/>
+      <path class="pc" style="--a:-150deg;--d:0s" d="M6137 10623c-158-6-301-18-462-38c-68-9-186-28-252-40c-438-84-801-201-1208-392c-52-24-52-23-25-76c12-21 30-56 41-77c11-21 28-53 37-72c10-18 29-55 43-81c14-27 86-166 160-308c75-143 135-262 135-265c-1-2-26-17-56-33c-127-66-245-133-333-190c-39-26-46-28-54-19c-21 23-163 230-163 237c0 4 2 12 5 17c46 93-46 211-152 194c-170-27-152-280 20-280c14 0 27-1 30-3c7-5 167-231 167-237c0-7-2-9-65-55c-57-42-127-97-188-148c-21-18-56-45-77-62c-53-41-93-75-126-106c-15-14-29-26-32-25c-3 0-96 90-207 199c-112 109-283 277-382 374c-98 96-319 312-490 480c-171 168-363 356-426 417c-132 129-122 117-117 143c30 140-130 234-234 137c-102-95-9-274 126-240c19 5-5 25 248-222c260-255 476-467 800-783c129-127 276-271 327-321c99-98 446-437 728-713c222-216 258-253 258-258c0-2-15-21-34-41c-357-393-599-869-701-1379c-4-23-10-49-11-59c-53-256-58-687-12-946c3-15 7-41 10-59c3-17 8-43 11-57c7-36 11-32-76-51c-25-5-60-13-92-20c-13-3-46-9-73-15c-27-6-61-13-73-15c-13-3-34-8-46-10c-13-3-33-7-45-10c-13-2-34-7-47-10c-13-3-34-7-46-10c-13-2-34-7-47-10c-13-3-35-7-48-10c-13-3-34-7-47-10c-13-3-34-8-47-10c-12-3-33-7-46-10c-13-3-33-7-45-10c-13-2-34-7-47-10c-13-3-34-7-47-10c-12-2-33-7-46-10c-12-2-46-9-73-15c-27-6-60-12-73-15c-12-3-32-7-45-10c-13-3-34-7-47-10c-13-3-34-7-47-10c-13-3-34-7-47-10c-13-3-35-8-48-10c-12-3-34-8-46-10c-13-3-34-8-46-10c-13-3-33-7-45-10c-13-2-34-7-48-10c-13-3-35-8-48-10c-13-3-34-8-47-10c-13-3-33-7-45-10c-12-3-32-7-45-10c-13-2-46-9-73-15c-27-6-60-13-73-15c-12-3-32-7-45-10c-13-3-34-7-47-10c-13-3-33-7-46-10c-34-7-67-14-94-20c-14-3-35-8-48-10c-12-3-32-7-44-10c-13-2-34-7-47-10c-13-3-35-7-48-10c-13-3-34-7-47-10c-13-3-34-7-46-10c-12-3-33-7-46-10c-13-3-34-7-46-10c-13-2-34-7-48-10c-14-3-35-7-47-10c-12-2-32-7-45-10c-12-2-46-9-73-15c-27-6-60-12-72-15c-12-2-32-7-45-10c-14-3-36-7-49-10c-13-3-34-8-47-10c-12-3-33-7-46-10c-13-3-34-7-46-10c-12-3-33-7-46-10c-13-3-35-7-48-10c-13-3-34-8-47-10c-54-12-72-16-91-20c-33-8-38-7-56 10c-115 109-295-16-228-158c51-110 205-110 256-1c14 32 10 30 80 44c8 2 29 6 47 10c17 4 38 8 46 10c9 2 30 6 47 10c43 9 107 23 135 28c13 3 38 8 55 12c17 4 38 8 47 10c8 2 29 6 46 10c18 4 39 8 47 10c8 2 29 6 47 10c17 4 38 8 46 10c9 2 30 6 47 10c17 4 38 8 47 10c8 2 29 6 46 10c18 4 39 8 47 10c8 2 29 6 47 10c17 4 38 8 46 10c9 2 30 6 47 10c17 4 38 8 47 10c8 2 40 8 71 15c32 7 64 13 72 15c8 2 29 6 47 10c17 4 38 8 46 10c9 2 30 6 47 10c17 4 38 8 47 10c8 2 29 6 46 10c18 4 39 8 47 10c8 2 29 6 47 10c17 4 38 8 46 10c9 2 30 6 47 10c82 18 73 22 89-40c12-50 13-54 35-135c33-123 78-265 112-350c2-7 7-19 9-25c320-845 914-1594 1673-2112c61-41 59-26 13-152c-22-59-56-151-76-204c-38-103-43-117-50-135c-3-6-5-13-5-15c0-9-12-19-31-26c-117-39-115-203 1-238c110-33 204 91 141 187c-12 18-12 16 26 118c46 125 86 235 123 335c17 46 32 89 35 95c3 7 16 43 30 82c14 39 27 75 30 82c3 6 14 37 25 68c11 31 22 62 25 68c3 7 14 37 25 68c11 31 29 80 40 111c11 30 29 79 40 110c11 30 29 79 40 109c26 71 47 131 66 182c8 23 16 47 19 54c5 12 28 76 45 125c6 16 12 35 15 41c3 7 9 25 15 42c33 95 28 92 75 57c234-172 539-332 818-429c40-14 40-10 17-76c-10-30-24-71-31-90c-7-20-27-80-46-134c-18-54-33-102-34-107c0-6 35-56 134-191c73-101 134-186 134-189c0-5-31-130-87-348c-15-58-29-112-30-118c-1-6-16-63-32-125c-15-62-42-169-60-237c-17-68-43-171-58-230c-15-58-29-112-30-118c-1-6-16-63-32-125c-15-62-43-172-61-243c-19-72-37-143-41-159c-7-27-13-40-21-40c-8 0-45-20-58-32c-74-66-59-186 29-231c139-70 273 103 169 220c-19 21-21 6 18 157c16 65 42 166 57 225c15 58 29 112 30 118c1 6 15 60 30 118c15 59 43 168 62 244c59 234 65 256 68 267c4 13 10 14 45 6c38-7 131-22 190-30c22-3 51-7 63-8c266-37 695-46 979-20c118 11 262 28 330 40c10 1 36 6 58 10c66 11 118 21 175 33c17 4 38 8 47 10c51 10 185 44 257 65c22 7 44 13 48 14c3 1 34 11 68 21c66 21 74 23 79 16c2-2 71-183 153-402l149-398l-10-15c-57-90 54-186 128-112c48 48 16 144-48 144c-10 0-37 70-283 725c-146 391-267 713-269 716c-4 9-13 7-53-6c-60-20-217-66-263-77c-2 0-23-5-46-11c-98-23-146-33-264-53c-407-70-844-70-1272 0c-69 11-85 15-93 24c-6 6-148 199-235 320c-34 47-44-1 74 351c24 71 43 132 42 136c-1 8-1 8-74 32c-173 56-368 139-513 220c-8 4-22 12-32 18c-127 70-355 222-379 252c-9 10 35 150 46 150c2 0 26-16 54-36c229-161 431-277 624-360c57-24 76-31 137-55c75-28 198-67 294-91c88-22 82-15 64-75c-5-17-16-57-25-88c-9-31-20-71-25-88c-5-18-16-57-25-89c-20-71-17-66-47-80c-148-67-94-284 68-270c110 9 165 138 97 228c-16 21-16 21-3 64c17 58 29 102 45 158c8 30 19 69 25 89c6 19 14 48 18 64c13 45 7 43 99 29c96-14 203-24 321-29l56-2l6-10c66-123 244-95 268 42c24 141-170 221-253 106c-17-24-15-24-97-20c-126 5-275 21-370 40c-215 41-353 81-531 151c-262 102-459 219-839 493c-28 20-27 21-47-39c-8-22-28-82-46-134c-18-51-36-104-40-116c-4-13-20-59-35-102c-15-43-31-89-35-102c-4-12-22-65-40-116c-18-52-36-104-40-117c-4-13-20-59-35-102c-15-43-31-89-35-101c-4-13-22-66-40-117c-18-51-36-104-40-117c-4-12-20-58-35-101c-15-43-35-103-46-134c-64-188-49-171-113-126c-791 549-1344 1281-1654 2192c-6 16-16 45-22 64c-21 62-77 241-86 275c-1 4-5 18-8 31l-7 24l7 5c7 5 28 10 114 27c22 4 54 11 72 15c17 4 38 8 46 10c9 2 30 6 47 10c17 4 38 8 47 10c8 2 29 6 46 10c18 4 39 8 47 10c8 2 29 6 47 10c17 4 38 8 46 10c9 2 30 6 47 10c17 4 38 8 47 10c8 2 29 6 46 10c18 4 39 8 47 10c8 2 29 6 47 10c17 4 49 11 71 15c22 4 55 11 72 15c17 4 38 8 47 10c8 2 29 6 46 10c18 4 39 8 47 10c8 2 29 6 47 10c17 4 38 8 46 10c9 2 30 6 47 10c17 4 38 8 47 10c8 2 29 6 46 10c18 4 39 8 47 10c8 2 29 6 47 10c17 4 38 8 46 10c9 2 30 6 47 10c17 4 38 8 47 10c8 2 29 6 46 10c18 4 39 8 49 10c9 2 33 7 54 11c55 13 59 12 64-5c95-352 250-669 459-937c33-41 32-40 13-86c-8-19-25-61-39-93c-13-32-33-80-43-106c-11-26-29-69-40-96c-39-95-31-92-86-30c-166 188-311 400-427 627c-33 64-34 66-22 85c79 119-52 267-180 203c-120-59-94-246 37-265c26-3 29-7 58-66c102-203 240-412 394-595c83-100 215-239 223-235c3 1 56 121 134 304c71 166 132 307 134 313c9 20 7 23-34 66c-107 110-226 310-328 548c-27 63-38 92-64 159c-35 93-78 228-96 306c-12 55 2 52-130 25c-129-26-122-25-126-17c-12 23-39 194-53 334c-8 84-8 359 0 445c15 151 34 275 61 392c3 12 8 31 11 43c2 12 7 28 9 37c2 8 7 24 10 36c222 824 863 1539 1645 1837c186 71 339 116 498 145c17 3 42 8 55 10c216 40 519 52 735 28c356-38 642-120 952-271c295-143 617-383 820-610c18-20 34-36 38-37c4-2 50 28 146 94c78 52 160 108 183 124c159 108 568 400 873 624c210 154 614 455 835 623c124 94 108 85 140 78c94-22 177 64 148 156c-41 134-233 111-243-30c-1-15-3-28-5-30c-2-2-41-32-87-66c-46-35-124-95-175-133c-50-38-113-87-139-109c-59-49-48-51-117 23c-584 624-1103 996-1787 1279c-313 130-612 218-967 287c-313 60-719 91-1046 78zM6570 10542c318-19 614-65 915-142c107-27 155-42 280-81c208-66 447-164 658-270c122-60 240-126 354-195c75-46 74-45 41-61c-13-6-78-36-145-68c-67-32-132-62-144-68c-13-6-45-21-71-34c-58-27-60-27-95-8c-135 75-357 176-526 240c-7 2-18 7-25 9c-8 3-26 10-42 15c-16 6-41 15-57 20c-330 118-733 200-1108 226c-95 7-81-3-119 87c-18 40-48 107-69 149c-20 42-37 77-37 78c0 1-3 6-7 12l-7 10l-132-2c-294-4-609-38-868-94c-13-3-33-7-45-10c-58-12-133-30-173-40c-76-20-96-25-111-30c-9-2-19-5-24-6c-12-3-14-11-8-36c49-209-254-298-340-101c-6 16-13 18-29 11c-4-1-38-15-74-29c-58-23-120-49-195-83l-21-9l-6 7c-11 15-33 64-31 69c2 5 24 16 124 59c183 78 369 144 544 193c21 6 45 13 53 15c29 9 145 39 173 45c7 2 26 6 44 10c17 4 38 8 46 10c9 2 30 6 47 10c17 4 39 8 48 10c10 2 30 6 45 8c213 40 430 65 645 75c43 2 87 4 99 5c49 3 314-2 393-6zM6303 10341c3-3 36-75 72-160c76-178 64-160 110-163c265-16 330-23 333-39c2-10 11-60 27-156c3-17 8-43 10-56c2-14 7-40 10-57c3-17 8-43 10-56c8-40 17-38-100-23c-80 10-143 17-238 25c-102 8-409 8-505 0c-111-10-232-24-285-33c-10-2-38-6-62-10c-24-4-49-8-57-10c-7-1-29-6-48-9c-68-14-148-32-217-50c-24-6-49-13-55-14c-26-7-62-17-81-23c-39-12-29-27-98 146c-65 162-63 147-28 170c119 79 193 232 183 374c-1 27-1 29 6 33c13 7 152 35 265 54c127 20 205 31 313 41c98 9 135 12 213 15c186 8 213 8 222 1zM4511 9935c88-131 273-212 416-181c25 5 14 26 115-226c30-75 33-67-32-90c-28-10-57-20-63-23c-7-2-30-12-52-20c-22-8-70-28-107-44c-37-16-70-28-72-27c-3 1-38 66-79 145c-41 78-80 153-87 166c-7 13-25 47-40 77c-15 29-33 64-40 76c-82 155-80 138-25 163c43 20 42 20 66-16zM7426 9870c297-85 540-180 787-306c54-27 81-42 164-87l15-8l180 77c100 43 183 77 186 77c11 0 174-112 290-199c269-202 539-456 702-658c25-32 25-32 19-40c-4-5-531-375-545-383c-10-4 1-14-108 103c-467 501-1117 892-1783 1074c-21 5-43 12-50 13c-7 2-14 6-16 8c-5 6-6 1 23 82c9 27 21 59 25 72c4 13 16 45 25 72c9 26 21 61 27 76c15 43 10 41 59 27zM6787 9515c103-14 299-49 346-61c6-2 41-11 75-19c185-45 424-127 592-202c21-9 47-21 58-26c75-33 69-23 77-115c3-35 8-87 10-115c3-29 7-77 10-109c3-31 7-80 10-110c3-29 7-79 10-111c3-32 7-82 10-110c3-29 7-79 10-112c9-101 11-115 15-120c2-3 28-22 57-42c132-91 273-213 412-354c53-53 52-50 14-77c-43-32-83-59-86-59c-3 0-42 33-174 148c-145 125-219 185-315 252c-39 27-45 32-46 41c-1 6-4 30-7 53c-3 23-7 57-10 76c-4 34-9 70-20 152c-3 22-7 56-10 75c-3 19-7 54-10 77c-3 23-7 57-10 76c-3 20-7 53-10 75c-8 61-8 61-14 66c-3 3-33 18-66 33c-265 120-534 204-793 248c-61 10-69 12-73 17c-7 6-116 336-116 349c0 11 2 11 54 4zM4667 9161c3-3 53-97 112-207c58-111 109-203 112-204c4-3 17 2 48 17c205 97 351 152 579 218c20 5 133 33 169 40c13 3 31 7 39 9c54 11 169 29 249 39c221 26 518 26 707 0c112-15 128-18 211-33c59-11 69-14 160-37c67-16 83-20 129-33c14-4 31-9 36-10c124-31 458-160 463-179c1-3 4-19 6-34c2-16 5-44 8-64c9-68 15-115 20-153c3-21 7-54 10-73c3-20 7-54 10-77c3-23 7-52 9-65c2-14 2-24 0-26c-4-4-2-4-74 34c-108 59-226 113-353 162c-88 34-261 87-340 105c-7 2-26 6-44 10c-356 80-729 91-1098 32c-44-7-162-31-192-39c-6-1-22-5-35-8c-12-3-30-8-38-10c-8-2-25-7-37-10c-436-118-861-356-1196-669c-43-41-31-47-133 55c-49 48-188 185-310 304c-128 125-221 218-221 222c0 8 63 68 125 118c30 24 74 60 99 80c223 185 441 329 691 457c73 38 72 37 79 29zM7519 2086c3-4 28-67 28-71c0-5-141-51-202-66c-4-1-19-5-33-9c-88-24-239-59-327-75c-17-3-41-8-53-10c-13-3-40-7-60-11c-43-7-43-7-37-44c3-16 7-44 10-64c3-20 7-52 10-72c11-74 15-100 17-116c4-31 5-31 58-23c71 12 114 19 148 25c20 4 44 8 54 10c9 2 31 6 48 10c17 4 38 8 47 10c42 8 150 35 211 52c11 3 25 7 30 8c20 5 74 21 132 39c68 22 64 22 79-16c20-49 28-43-101-81c-66-20-84-25-146-42c-92-25-226-55-335-75c-16-3-35-7-42-8c-14-3-139-24-193-32c-63-9-136-18-232-28c-295-31-737-14-1063 41c-58 10-89 15-104 18c-8 2-20 5-27 6c-21 3-22 11-7 61l5 18l17-2c10-1 35-5 57-10c320-67 689-82 1084-44c116 11 110 9 103 52c-2 17-7 48-10 68c-3 20-7 51-10 68c-8 54-15 101-17 118c-3 23-1 22-115 17c-315-14-637 6-938 57c-80 14-87 17-83 28c1 3 5 17 9 33c9 39 12 42 37 38c322-58 745-77 1075-49c170 14 348 40 480 70c105 23 138 31 189 45c14 4 31 9 36 10c21 5 114 34 135 41c26 10 32 10 36 5z"/><path class="pc" style="--a:95deg;--d:0.18s" d="M4489 2954c-5-12-13-36-19-52c-6-17-17-48-25-70c-8-22-26-73-40-112c-14-39-32-90-40-112c-8-22-19-53-25-70c-6-16-17-48-25-70c-8-22-19-53-25-70c-6-16-12-35-15-41c-3-7-9-25-15-42c-6-17-16-44-22-61c-17-48-18-46 26-75c57-37 122-76 189-113c83-46 305-149 319-149c9 0 11 4 33 83c9 30 22 77 30 103c8 27 21 73 30 104c9 30 22 76 30 103c8 27 22 75 31 107c29 101 50 170 65 223c22 73 26 63-45 102c-34 18-67 36-74 40c-23 12-176 95-197 106c-11 6-52 28-92 50c-86 46-83 46-94 16z"/><path class="pc" style="--a:-110deg;--d:0.1s" d="M9101 7300c-169-43-144-310 28-310c23 0 27-4 48-49c20-41 66-147 75-171c2-6 9-24 14-40c20-51 56-163 65-200c2-5 8-29 14-53c7-25 13-51 15-59c10-49 21-100 25-123c48-262 51-576 8-852c-25-159-28-168-58-165c-11 1-47 4-80 7c-33 3-82 7-108 10c-27 3-63 6-81 7l-32 2l-3-11c-2-6-8-29-13-51c-29-131-117-339-207-488c-43-71-41-69-77-72c-152-9-152-232 1-233c75 0 123 54 117 133l-2 32l24 37c90 135 213 402 238 515c5 24-2 24 161 8l55-6l1-9c2-14-36-135-73-232c-82-214-199-427-339-614c-53-70-50-64-36-90c6-12 63-117 126-235c62-117 118-220 123-230c5-9 15-28 23-42c19-36 24-28-71-121c-438-433-999-733-1586-848c-87-17-78-16-180-32c-47-7-47-7-62 11c-101 120-300 30-277-124c24-164 255-182 308-24c2 8 11 11 55 17c119 17 235 41 348 70c24 6 47 12 52 14c5 1 21 5 36 10c41 12 32 23 84-104c11-27 29-71 40-97c11-25 31-74 45-108c14-34 31-74 37-89c14-33 14-34 1-53c-78-113 25-272 160-243c166 34 171 263 7 308c-30 9-26 3-51 64c-28 68-64 153-93 224c-13 31-30 73-38 92c-27 62-28 58 24 77c478 172 926 471 1283 854c43 48 43 42 10 105c-14 27-34 66-45 86c-11 20-28 54-40 76c-11 21-29 56-40 77c-11 21-29 56-40 76c-31 61-61 118-83 160c-24 46-24 39 11 89c196 275 330 564 417 897c8 32 23 96 30 132c15 79 20 111 30 181c42 326 24 668-52 980c-15 60-16 64-38 140c-39 130-91 265-151 391c-20 42-20 41-7 64c68 121-43 266-176 232z"/><path class="pc" style="--a:130deg;--d:0.26s" d="M2548 4391c-16-4-36-9-43-11c-116-25-113-23-98-62c251-672 699-1296 1250-1744c36-29 21-52 118 181c25 61 57 136 70 168c53 128 76 183 100 241c14 34 34 82 45 108c21 49 33 83 33 90c0 3-21 26-46 50c-108 104-260 277-337 384c-16 21-20 25-26 21c-3-2-94-162-254-447c-66-117-65-117-72-117c-8 0-119 126-184 210c-196 251-381 595-488 909c-11 32-14 33-68 19z"/><path class="pc" style="--a:-90deg;--d:0.34s" d="M1735 4512c-2-1-33-8-70-17c-212-50-197-45-190-70c3-9 10-32 15-52c13-44 38-123 51-161c21-64 39-118 44-129c2-6 9-23 14-36c62-172 197-480 213-486c3-1 20 5 37 14c145 71 155 76 159 71c2-2 15-24 27-48c78-150 152-277 236-406c39-60 38-55 29-89c-22-85 84-149 153-91c63 53 21 165-62 165c-18 0-20 2-62 68c-240 371-419 763-555 1213c-17 57-20 61-39 54z"/><path class="pc" style="--a:-140deg;--d:0.3s" d="M3168 4540c-20-5-59-15-86-21c-115-28-153-37-199-48c-26-6-67-16-90-21c-89-22-83-10-52-96c108-288 256-564 422-784c44-59 99-127 103-127c7 1 18 20 113 189c57 100 117 207 134 237c36 63 36 54-1 111c-102 156-204 348-275 520c-16 37-24 51-30 50c-1 0-19-5-39-10zM3065 4399c39-18 58-60 47-100c-29-99-169-78-169 25c0 60 66 101 122 75z"/><path class="pc" style="--a:75deg;--d:0.2s" d="M833 7650c-103-21-143-144-76-232l11-15l-9-32c-16-53-18-62-24-84c-3-12-8-29-10-37c-4-13-23-91-40-162c-31-130-66-318-90-480c-45-311-64-632-55-954c3-144 5-176 15-311c9-110 25-260 39-350c6-40 6-41-15-62c-98-104-1-272 136-236c128 33 143 209 23 265c-27 13-26 12-32 57c-54 377-69 838-39 1198c9 110 17 195 28 277c2 20 5 45 7 55c4 37-2 39 118-42c138-93 150-101 150-108c1-12 0-34-5-79c-26-256-31-581-11-836l3-46l-20-21c-99-106-10-272 128-240c132 31 151 205 29 266c-16 8-24 14-24 18c0 3-2 35-5 69c-7 88-10 369-5 492c4 124 13 246 25 350c3 23 6 52 7 64l2 22l-13 10c-7 5-87 59-178 120c-181 122-177 119-174 137c14 90 45 244 66 334c7 28 14 57 15 63c4 19 26 104 40 155c4 15 9 31 10 37c14 55 14 56 43 64c171 52 105 312-70 274z"/><path class="pc" style="--a:-75deg;--d:0.12s" d="M2081 9660c-167-33-134-279 38-278l41 0l129-127c71-70 244-239 384-377c141-137 328-322 418-409c89-88 162-162 162-164c0-2-18-25-40-50c-372-424-641-926-788-1468c-3-10-12-41-20-69c-28-97-56-222-70-311c-12-80-15-104-20-154c-17-165-25-444-13-448c6-3 29 0 177 20c51 7 47 2 49 73c3 74 10 172 17 219c13 91 16 110 20 138c9 60 15 94 20 133c26 189 107 467 203 699c149 360 364 701 619 983c47 52 36 55 124-33l74-74l-7-11c-3-6-31-49-62-94c-176-263-333-578-430-860c-4-11-11-32-16-46c-22-64-65-201-80-257c-6-22-13-47-15-55c-18-60-55-247-70-345c-26-181-36-306-36-493c0-168 5-147-38-157c-49-10-98-21-142-30c-12-3-33-7-46-10c-13-3-33-7-45-10c-13-2-34-7-48-10c-14-3-35-8-48-10c-12-3-32-7-45-10c-13-3-34-7-47-10c-13-3-33-7-46-10c-12-2-33-7-46-10c-14-3-35-7-48-10c-13-3-34-7-47-10c-13-3-33-7-45-10c-13-2-34-7-48-10c-14-3-35-8-48-10c-47-10-71-16-93-21l-23-5l-21 24c-92 100-247 42-247-91c0-146 191-196 263-70c12 22 14 23 36 28c18 3 32 6 96 20c18 4 50 11 72 15c22 4 54 11 72 15c17 4 38 8 46 10c9 2 30 6 47 10c17 4 39 8 48 10c10 2 31 6 49 10c44 10 76 16 93 20c8 2 29 6 47 10c17 4 50 11 73 15c23 5 47 10 53 12c7 1 23 5 35 8c56 11 126 27 208 45c59 14 55 8 51 73c-5 69-5 258 0 342c11 211 37 390 88 603c17 70 17 69 45 164c39 132 34 123 77 132c17 3 42 8 55 11c12 2 63 12 111 22c105 20 93 12 125 88c106 249 274 528 436 723c20 23 36 44 36 45c0 5-121 124-1315 1293c-136 133-286 281-335 329l-88 88l5 14c34 103-58 204-166 183z"/><path class="pc" style="--a:-160deg;--d:0.38s" d="M1836 6376c-37-25-91-59-119-78c-27-18-68-44-89-58c-21-14-95-62-165-108c-71-46-142-93-159-104c-40-26-40-27-41-247c0-127-1-120 32-115c13 2 41 6 63 9c62 8 151 20 227 30c22 3 55 8 73 10c19 3 52 7 74 10c101 13 129 18 132 21c3 3 5 37 6 112c3 156 15 323 35 484c11 92 16 89-69 34zM1605 5981c68-35 58-132-15-153c-55-16-109 32-102 90c7 55 69 88 117 63z"/><path class="pc" style="--a:110deg;--d:0.24s" d="M2326 8868c-207-216-425-574-607-995c-25-57-83-201-89-220c-2-4-6-16-10-26c-11-28-17-44-20-54c-1-4-10-30-20-56c-48-134-114-346-147-472c-11-44-42-168-48-193c-3-13-8-33-10-44c-4-19-10-44-20-91c-15-73-38-202-50-279c-15-101-25-191-34-307c-3-42-29-55 244 124c51 34 134 88 183 120c50 32 121 79 158 103c83 54 69 31 94 162c35 186 63 311 95 430c21 79 20 71 11 94c-5 12-28 66-51 121c-23 55-59 141-81 192c-21 50-50 120-65 155c-33 77-33 69 1 145c142 312 322 619 549 932c60 84 59 77 20 114c-84 80-74 75-103 45z"/><path class="pc" style="--a:0deg;--d:0.42s" d="M4800 10272c-73-34-52-142 27-142c78 0 103 108 31 140c-15 7-45 8-58 2z"/>
+      <g class="core"><path d="M6519 6299c-2-11-4-25-14-114c-3-26-8-65-10-87c-3-22-7-61-10-86c-3-26-7-65-10-87c-3-22-7-61-10-87c-3-25-7-64-10-86c-2-22-7-61-10-87c-3-26-7-65-10-87c-2-22-7-61-10-86c-8-73-15-130-20-174c-3-22-7-61-10-88c-3-27-7-66-10-88c-5-44-12-101-20-174c-25-213-25-218-34-237c-35-73-144-89-205-30c-23 22-26 33-51 154c-5 22-14 65-20 97c-7 31-16 74-20 96c-5 22-14 66-20 97c-7 31-16 75-20 97c-4 22-11 54-15 71c-4 18-8 39-10 49c-2 9-6 31-10 48c-4 17-11 50-15 72c-4 22-13 65-20 96c-6 31-15 75-20 97c-4 22-14 66-20 97c-7 31-16 74-20 96c-24 119-26 125-33 125c-2 0-49-64-105-142c-112-157-121-167-153-182l-22-11l-611-1l-611 0l-3-7c-5-16 20-189 38-263c17-67 23-91 35-129c194-640 720-1138 1370-1296c31-7 49-11 122-25c133-26 390-35 528-19c87 10 186 27 233 39c7 1 25 6 40 10c705 175 1264 766 1400 1480c18 97 23 131 16 135c-2 2-297 4-656 5l-651 1l-19 9c-23 11-44 29-55 48c-8 15-13 31-123 407c-14 46-27 90-29 98c-3 8-15 48-26 87c-21 72-27 84-31 62z"/><path d="M6130 7718c-5 0-32-3-60-5c-785-59-1454-605-1679-1373c-39-131-74-351-70-435l1-23l565 0l565 0l18 25c18 23 82 112 259 360c98 136 105 141 173 141c68 0 108-31 123-95c3-13 7-31 9-40c2-8 5-22 6-31c2-10 6-31 10-49c4-17 11-49 15-71c10-49 24-117 40-194c7-31 16-74 20-96c5-22 14-66 20-97c7-31 16-75 20-97c10-47 11-51 17-51c5 0 4-1 13 75c3 25 7 64 10 86c3 22 7 61 10 87c3 26 7 65 10 87c2 22 7 61 10 86c3 26 7 65 10 87c2 22 7 61 10 87c3 25 7 64 10 86c3 22 7 62 10 89c3 26 7 66 10 88c5 44 12 100 20 173c3 26 8 65 10 87c3 22 7 61 10 87c3 25 7 64 10 85c3 21 6 48 7 60c8 87 61 132 145 123c63-7 89-37 118-137c16-56 39-135 95-323c57-195 80-271 155-528c14-46 27-91 30-100c3-10 14-48 25-85c11-38 22-71 24-73c6-7 1187-6 1193 1c12 15-10 242-37 383c-156 808-852 1431-1690 1514c-46 4-249 9-270 6z"/><clipPath id="disc"><circle cx="6220" cy="5810" r="1908"/></clipPath><g clip-path="url(#disc)"><path class="beat" pathLength="100" d="M4150 5770H5570L5900 6250L6220 4790L6480 6930L6840 5700H8300"/></g></g>
+    </svg>
+    <svg id="word" viewBox="-2 -2 419 102" fill="none" stroke="currentColor" aria-hidden="true"><g class="l1" stroke-width="9"><g transform="translate(0 0)"><path style="--i:0" d="M4.500 12V11Q4.500 4.500 11 4.500H33Q39.500 4.500 39.500 11V29Q39.500 35.500 33 35.500H11Q4.500 35.500 4.500 29V28M15 20H39.500"/></g><g transform="translate(53 0)"><path style="--i:1" d="M4.500 40V4.500H39.500V40"/></g><g transform="translate(106 0)"><path style="--i:2" d="M4.500 0V34L39.500 6V40"/></g><g transform="translate(159 0)"><path style="--i:3" d="M4.500 0V35.500H37V0M37 35.500H42.500V48"/></g><g transform="translate(212 0)"><path style="--i:4" d="M42 4.500H4.500V35.500H42M4.500 20H40"/></g><g transform="translate(265 0)"><path style="--i:5" d="M4.500 0V40M39.500 0V40M4.500 20H39.500"/></g><g transform="translate(318 0)"><path style="--i:6" d="M0 4.500H45M22.500 4.500V40"/></g><g transform="translate(371 0)"><path style="--i:7" d="M4.500 40V4.500H33Q39.500 4.500 39.500 11V20Q39.500 26.500 33 26.500H4.500"/></g></g><g transform="translate(0 64) scale(0.5086)" stroke-width="8.500"><g class="l2"><g transform="translate(0 0)"><path style="--i:0" d="M4.500 0V35.500H37V0M37 35.500H42.500V48"/></g><g transform="translate(53 0)"><path style="--i:1" d="M4.500 0V34L39.500 6V40"/></g><g transform="translate(106 0)"><path style="--i:2" d="M11 7H34Q40.500 7 40.500 13V26Q40.500 32 34 32H11Q4.500 32 4.500 26V13Q4.500 7 11 7ZM22.500 0V40"/></g><g transform="translate(159 0)"><path style="--i:3" d="M4.500 40V4.500H33Q39.500 4.500 39.500 11V20Q39.500 26.500 33 26.500H4.500"/></g><g transform="translate(212 0)"><path style="--i:4" d="M11 4.500H33Q39.500 4.500 39.500 11V29Q39.500 35.500 33 35.500H11Q4.500 35.500 4.500 29V11Q4.500 4.500 11 4.500Z"/></g><g transform="translate(265 0)"><path style="--i:5" d="M4.500 4.500H32Q37.500 4.500 37.500 10V14Q37.500 20 32 20H4.500M32 20H33Q39.500 20 39.500 26V29Q39.500 35.500 33 35.500H4.500V4.500"/></g><g transform="translate(318 0)"><path style="--i:6" d="M11 4.500H33Q39.500 4.500 39.500 11V29Q39.500 35.500 33 35.500H11Q4.500 35.500 4.500 29V11Q4.500 4.500 11 4.500Z"/></g><g transform="translate(371 0)"><path style="--i:7" d="M4.500 0V34L39.500 6V40M14 -8H30"/></g><g transform="translate(454 0)"><path style="--i:9" d="M0 4.500H45M22.500 4.500V40"/></g><g transform="translate(507 0)"><path style="--i:10" d="M42 4.500H4.500V35.500H42M4.500 20H40"/></g><g transform="translate(560 0)"><path style="--i:11" d="M4 0L40 40M40 0L4 40"/></g><g transform="translate(613 0)"><path style="--i:12" d="M4.500 0V40M39.500 0V40M4.500 20H39.500"/></g><g transform="translate(666 0)"><path style="--i:13" d="M4.500 0V34L39.500 6V40"/></g><g transform="translate(719 0)"><path style="--i:14" d="M4.500 0V40M40 0L17 20L40 40M4.500 20H17"/></g><g transform="translate(772 0)"><path style="--i:15" d="M4.500 0V34L39.500 6V40"/></g></g></g></svg>
+  </div>
+  <section id="welcome" class="scene" hidden>
+    <h1 class="display title">Не урони!</h1>
+    <div class="panel"><h2 class="display" id="hello">Привет!</h2>
+      <p>Лови телефон, собирай винтики и открывай скидки на ремонт в «Эпицентре цифровой техники».</p>
+      <div id="challenge" hidden></div>
+      <button class="btn main" id="enter">Начать</button></div>
+  </section>
+  <section id="menu" class="scene" hidden>
+    <div class="display title" aria-hidden="true">Не урони!</div>
+    <div class="panel"><div class="stats"><span>Рекорд <b id="mbest"></b></span><span class="coin wallet"></span></div>
+      <button class="btn main display" id="play">Играть</button>
+      <nav class="tiles" aria-label="Разделы">
+        <button class="tile" data-go="games"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6.5" width="19" height="11" rx="4"/><path d="M7.5 10.5v3M6 12h3M15.5 11h.01M17.5 13h.01"/></svg>Игры</button>
+        <button class="tile" data-go="tasks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4.5" width="16" height="16.5" rx="3"/><path d="M8.5 2.5v4M15.5 2.5v4M8 13.5l3 3 5-5.5"/></svg>Задания<span id="dot" hidden></span></button>
+        <button class="tile" data-go="shop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l1 12.5H4z"/><path d="M8.5 10.5V7a3.5 3.5 0 0 1 7 0v3.5"/></svg>Магазин</button>
+        <button class="tile" data-go="leaders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 3.5h9V10a4.5 4.5 0 0 1-9 0zM7.5 5.5H4c0 3.500 1.200 5 3.800 5.300M16.500 5.500H20c0 3.500-1.200 5-3.800 5.300M12 14.500V18M8 20.500h8"/></svg>Лидеры</button>
+      </nav></div>
+  </section>
+  <section id="sheet" role="dialog" aria-labelledby="stitle" hidden>
+    <header><button id="back" aria-label="Назад в меню"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h2 class="display" id="stitle"></h2><span class="coin wallet"></span></header>
+    <div id="body"></div>
+  </section>
+  <section id="end" hidden>
+    <div id="ticket" role="dialog" aria-labelledby="diag">
+      <h2 class="display" id="diag"></h2><p id="cause"></p>
+      <div class="nums"><div><b class="display" id="fs"></b><span>очков</span></div><div><b class="display" id="fb"></b><span id="fbl">рекорд</span></div><div><b class="display" id="fc"></b><span id="fcl"></span></div></div>
+      <div id="coupon"></div>
+      <div class="acts"><button class="btn main" id="again">Ещё раз</button>
+        <button class="btn dark" id="book">Записаться на ремонт</button>
+        <button class="btn line" id="share">Вызвать друга</button>
+        <button class="btn line" id="home" style="grid-column:1/-1">В главное меню</button></div>
+      <p id="note" role="status" hidden></p>
+    </div>
+  </section>
+</main>
+<script>
+/* ───────── НАСТРОЙКИ МАГАЗИНА ───────── */
+const CONFIG = {
+  bookingUrl: '',                  // ссылка на запись, например https://t.me/ваш_бот?start=repair
+  gameUrl: 'https://t.me/Epi_c_bot/game', // ссылка на игру в Telegram
+  apiUrl: 'https://script.google.com/macros/s/AKfycbwqP4Iq-VbvPVnUjDqHlUOq7JPgiHwdvcNOz0mESp-fXiTKjQChHpT85zNFahxMGf3H/exec', // Google Apps Script Web App URL
+  inviteReward: 20,                // винтиков за друга; начисляет сервер, там то же число в REWARD
+  coupons: [                       // от большего к меньшему
+    { score: 80, percent: 15 }, { score: 40, percent: 10 }, { score: 15, percent: 5 }
+  ]
+};
+const SKINS = [
+  { name: 'Лёд', price: 0 }, { name: 'Арбуз', price: 40 }, { name: 'Котик', price: 80 }, { name: 'Золото', price: 150 },
+  // новые добавляйте только в конец: номер чехла хранится в покупках игроков. На витрине они стоят по цене
+  { name: 'Мята', price: 25 }, { name: 'Клубника', price: 45 }, { name: 'Карбон', price: 50 }, { name: 'Камуфляж', price: 60 },
+  { name: 'Дерево', price: 70 }, { name: 'Леопард', price: 75 }, { name: 'Панда', price: 90 }, { name: 'Космос', price: 95 },
+  { name: 'Гжель', price: 100 }, { name: 'Лава', price: 110 }, { name: 'Эпицентр', price: 120 }, { name: 'Голограмма', price: 140 }
+];
+const COLORS = [   // wall: рампа для обоев, body: тёмный, средний и светлый тон корпуса
+  { name: 'Burgundy', price: 0, edge: ['#4a1a26', '#c57c89', '#8a3d4d', '#4a1a26'] },
+  { name: 'Black',    price: 60, body: [[10,11,13], [48,50,55], [150,154,162]],   wall: [[8,9,12], [62,68,80], [150,160,178]],  edge: ['#1b1c20', '#8b8f97', '#3a3c42', '#1b1c20'] },
+  { name: 'Glacier',  price: 60, body: [[52,72,90], [152,181,204], [235,245,252]], wall: [[10,30,48], [58,120,160], [150,205,232]], edge: ['#5b7890', '#e2eff8', '#9ab8cf', '#5b7890'] },
+  { name: 'Silver',   price: 90, body: [[96,98,102], [208,210,213], [252,252,253]], wall: [[22,26,34], [96,108,128], [190,200,214]], edge: ['#808388', '#ffffff', '#c4c7cb', '#808388'] }
+];
+const BOOSTS = {
+  glass: { name: 'Стекло на старте', text: 'Защитит от первого удара кота.', price: 10 },
+  spare: { name: 'Запасной чехол',   text: 'Спасёт от второго падения.', price: 15 }
+};
+const TASKS = {   // max: засчитывается лучший результат за одну игру, иначе прогресс копится за день
+  visit:  { t: 'Зайди в игру', n: 1, pay: 5 },
+  games:  { t: 'Сыграй 3 раза', n: 3, pay: 10 },
+  score:  { t: 'Набери 20 очков за игру', n: 20, pay: 15, max: true },
+  screws: { t: 'Собери 10 винтиков в полёте', n: 10, pay: 15 },
+  low:    { t: 'Поймай телефон впритык 12 раз', n: 12, pay: 15 },
+  cat:    { t: 'Увернись от кота 3 раза', n: 3, pay: 20 },
+  combo:  { t: 'Поймай впритык 6 раз за игру', n: 6, pay: 15, max: true }
+};
+// Соперники вымышлены. Для настоящей таблицы замените leaders() запросом к вашему серверу.
+const RIVALS = [];
+const CAUSES = {
+  road:  { t: 'Разбит экран',    d: 'Встретился с тротуаром. Поможет замена экрана.' },
+  water: { t: 'Утонул в луже',   d: 'От воды чехол не спасает. Поможет чистка после влаги.' },
+  cat:   { t: 'Не поладил с котом', d: 'Второй удар лапой стекло не пережило. Поможет замена стекла.' }
+};
+
+const $ = id => document.getElementById(id);
+const store = { get(k, d){ try { return JSON.parse(localStorage.getItem('nu_'+k)) ?? d } catch { return d } },
+                set(k, v){ try { localStorage.setItem('nu_'+k, JSON.stringify(v)) } catch {} } };
+const cv = $('c'), ctx = cv.getContext('2d');
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const W = 390; let H = 780, S = 1, bg = null;
+let best = store.get('best', 0), skin = store.get('skin', 0), color = store.get('color', 0), muted = store.get('muted', false);
+const rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ground = () => H - 84;
+
+/* ───────── TELEGRAM ───────── */
+let tg = null;
+function initTG(){
+  tg = window.Telegram && Telegram.WebApp; if (!tg || !tg.initData) { tg = null; return }
+  tg.ready(); tg.expand();
+  try { tg.disableVerticalSwipes() } catch {}
+  try { tg.setHeaderColor('#10182a'); tg.setBackgroundColor('#10182a') } catch {}
+  const n = tg.initDataUnsafe.user && tg.initDataUnsafe.user.first_name; if (n) $('hello').textContent = 'Привет, ' + n + '!';
+  try { tg.BackButton.onClick(back) } catch {}
+  const m = /(?:^|_)score_(\d{1,5})$/.exec(tg.initDataUnsafe.start_param || '');
+  if (m) { $('challenge').textContent = 'Друг набрал ' + m[1] + '. Сможешь больше?'; $('challenge').hidden = false; resize() }
+  const rm = /(?:^|_)ref_(\d{1,20})(?:_|$)/.exec(tg.initDataUnsafe.start_param || '');
+  if (rm) gsRefBy = rm[1];
+  refCall('').then(() => { if (!$('menu').hidden) menuUI(); if (!$('sheet').hidden && page === 'tasks') render() });
+  gsSync(true);
+}
+{ const s = document.createElement('script'); s.src = 'https://telegram.org/js/telegram-web-app.js'; s.async = true; s.onload = initTG; document.head.append(s) }
+/* ───────── GOOGLE SHEETS SYNC (Apps Script) ───────── */
+let gsSyncTimer = 0, gsRefBy = '';
+function gsPost(payload){
+  if (!CONFIG.apiUrl || !tg || !tg.initData) return Promise.resolve(null);
+  return fetch(CONFIG.apiUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(Object.assign({ initData: tg.initData }, payload)),
+  }).then(r => r.json()).catch(() => null);
+}
+function gsSync(isVisit){
+  clearTimeout(gsSyncTimer);
+  gsSyncTimer = setTimeout(() => {
+    const p = {
+      action: 'sync',
+      best,
+      coins: save.coins || 0,
+      skin: skin || 0,
+      color: color || 0,
+      state: save,
+    };
+    if (isVisit) p.is_visit = true;
+    if (gsRefBy) { p.ref_by = gsRefBy; gsRefBy = ''; }
+    gsPost(p);
+  }, 600);
+}
+function gsScore(sc){
+  gsPost({ action: 'score', score: sc, coins_earned: 0, duration_sec: 0 });
+}
+/* ───────── ПРИГЛАШЕНИЯ: личная ссылка и число друзей из Google Таблицы ───────── */
+let ref = null, refState = 'demo';   // demo | wait | ok | fail
+async function refCall(path){
+  if (!tg) return null; if (refState !== 'ok') refState = 'wait';
+  try {
+    const d = await gsPost({ action: 'ref' });
+    if (!d || !d.ok) throw 0;
+    ref = d; refState = 'ok'; return ref;
+  } catch { if (refState !== 'ok') refState = 'fail'; return null }
+}
+const gameUrl = () => CONFIG.gameUrl || ref && ref.gameUrl || '';
+const inviteLink = extra => gameUrl() && ref ? gameUrl() + '?startapp=ref_' + ref.code + (extra || '') : '';
+const shareTo = (url, text) => go('https://t.me/share/url?url=' + encodeURIComponent(url) + '&text=' + encodeURIComponent(text));
+function haptic(k){
+  try {
+    if (tg && tg.HapticFeedback) {
+      if (k === 'bad') tg.HapticFeedback.notificationOccurred('warning');
+      else tg.HapticFeedback.impactOccurred('light');
+      return;
+    }
+  } catch {}
+  try { if (navigator.vibrate) navigator.vibrate(k === 'bad' ? 20 : 12) } catch {}
+}
+
+/* ───────── СОХРАНЕНИЕ: винтики, покупки, задания, неделя ───────── */
+const two = n => String(n).padStart(2, '0'), dayKey = d => d.getFullYear() + '-' + two(d.getMonth()+1) + '-' + two(d.getDate());
+const weekKey = () => { const d = new Date(); d.setDate(d.getDate() - (d.getDay()+6)%7); return dayKey(d) };
+const plural = (n, a, b, c) => n%10 === 1 && n%100 !== 11 ? a : n%10 > 1 && n%10 < 5 && (n%100 < 12 || n%100 > 14) ? b : c;
+const save = Object.assign({ coins: 0, skins: null, colors: [0], glass: 0, spare: 0, day: null, week: null }, store.get('save', {}));
+if (!save.skins) save.skins = [0, ...[20, 45, 80].flatMap((need, i) => best >= need ? [i+1] : [])];   // чехлы, открытые рекордом раньше, остаются
+if (!save.skins.includes(skin)) skin = 0; if (!save.colors.includes(color)) color = 0;
+const keep = () => { store.set('save', save); gsSync() };
+function today(){
+  const k = dayKey(new Date());
+  if (!save.day || save.day.k !== k){ const pool = Object.keys(TASKS).filter(t => t !== 'visit'), pick = []; let s = +k.replace(/-/g, '');
+    while (pick.length < 3){ s = (s*1103515245 + 12345) % 2147483648; pick.push(pool.splice(Math.floor(s/65536) % pool.length, 1)[0]) }
+    save.day = { k, list: ['visit', ...pick], did: { visit: 1 }, paid: [] }; keep() }
+  if (!save.week || save.week.k !== weekKey()){ save.week = { k: weekKey(), best: 0 }; keep() }
+  return save.day }
+function progress(t, n){ const d = today(), now = d.did[t] || 0; d.did[t] = TASKS[t].max ? Math.max(now, n) : now + n }
+const ready = () => { const d = today(); return d.list.filter(t => (d.did[t] || 0) >= TASKS[t].n && !d.paid.includes(t)).length + (ref && ref.unpaid ? 1 : 0) };
+
+/* ───────── ЗВУК ───────── */
+let ac = null;
+function audio(){ if (muted) return; try { ac = ac || new (window.AudioContext || webkitAudioContext)(); if (ac.state === 'suspended') ac.resume() } catch {} }
+function tone(f0, f1, d, type = 'sine', v = .16, at = 0){
+  if (muted || !ac) return; const t = ac.currentTime + at, o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + d);
+  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d) }
+function noise(d, freq, v = .3){
+  if (muted || !ac) return; const n = ac.sampleRate * d | 0, b = ac.createBuffer(1, n, ac.sampleRate), a = b.getChannelData(0);
+  for (let i = 0; i < n; i++) a[i] = (Math.random()*2-1) * (1 - i/n) ** 3;
+  const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = b; f.type = 'bandpass'; f.frequency.value = freq; g.gain.value = v;
+  s.connect(f).connect(g).connect(ac.destination); s.start() }
+
+/* ───────── СОСТОЯНИЕ ───────── */
+let mode = 'menu', run, P, score, bits, texts, items, cat, puddle, tm, cracks = null, shake = 0, clock = 0, paused = false;
+function reset(){
+  P = { x: W/2, y: H*.5, vx: 0, vy: 0, a: -.12, va: 0, case: true, spare: false, glass: false, hurt: 0, safe: 0, happy: 0, call: 0, wait: true, f: 0, ft: 0 };
+  run = { screws: 0, low: 0, cat: 0 }; score = 0; bits = []; texts = []; items = []; cat = null; puddle = null; cracks = null; shake = 0;
+  tm = { item: 2.2, cat: 4, puddle: 1, call: 9, tap: 0, end: 0 }; $('score').textContent = 0;
+}
+const grav = () => 880 + Math.min(score, 90) * 9;
+const kick = () => 610 * Math.sqrt(grav() / 880);
+function add(n, x, y, label){ score += n; $('score').textContent = score; say('+' + n + (label ? ' ' + label : ''), x, y) }
+function say(s, x, y){ texts.push({ s, x: clamp(x, 95, W-95), y: clamp(y, 110, H-130), t: 0 }) }
+function burst(x, y, n, color, sp = 220, r = 4, kind = ''){ for (let i = 0; i < n; i++){ const a = rnd(0, 6.28), v = rnd(.3, 1)*sp; bits.push({ x, y, vx: Math.cos(a)*v, vy: Math.sin(a)*v - 80, r: rnd(.4, 1)*r, color, kind, a: rnd(0, 6), spin: rnd(-12, 12), k: rnd(.3, 1), t: 0, life: rnd(.4, .8) }) } }
+
+function tap(x, y){
+  if (mode !== 'play' || paused) return;
+  const dx = P.x - x, dy = P.y - y;
+  if (Math.hypot(dx, dy*.8) > 88){ bits.push({ ring: 1, x, y, t: 0, life: .3 }); return }
+  if (tm.tap > 0) return; tm.tap = .16;
+  const first = P.wait, low = P.y > ground() - 185, mid = P.y > H*.42, falling = P.vy > -60;
+  P.wait = false; P.vy = -kick(); P.vx = clamp(P.vx*.35 + dx*6 + rnd(-35, 35), -290, 290); P.va = clamp(dx*.09 + rnd(-1.4, 1.4), -5, 5); P.happy = .35; P.ft += dx < 0 ? -Math.PI : Math.PI;
+  bits.push({ ring: 1, x, y, t: 0, life: .35 });
+  tone(low ? 260 : 190, low ? 620 : 420, .13, 'triangle', .25); haptic(low ? 'medium' : 'light');
+  if (falling && !first){ if (low) run.low++, add(3, P.x, P.y - 80, 'впритык!'); else if (mid) add(1, P.x, P.y - 80) }
+}
+
+function die(cause){
+  mode = 'dead'; tm.end = calm ? .5 : 1.05; shake = calm ? 0 : 1; P.dead = true; P.ft = Math.round(P.f/6.2832)*2*Math.PI; P.hurt = 2; P.call = 0;
+  const y = Math.min(P.y, ground()); haptic('bad');
+  if (cause === 'water'){ noise(.7, 700, .5); burst(P.x, ground(), 60, '#d8e6ec', 460, 6, 'drop'); P.sunk = true }
+  else { noise(.5, 3600, .6); tone(170, 45, .3, 'square', .16); burst(P.x, y, 46, '#eef8fd', 420, 8, 'shard'); cracks = makeCracks(P.x, y) }
+  P.cause = cause;
+}
+function makeCracks(x, y, n = 21, sc = 1){
+  const rays = [], links = [], facets = [];
+  for (let i = 0; i < n; i++){ let a = i/n*6.283 + rnd(-.13, .13), px = x, py = y, L = [[x, y]];
+    for (let k = 1; k < 10; k++){ const l = (7 + k*k*3.1)*sc*rnd(.8, 1.2); a += rnd(-.09, .09); px += Math.cos(a)*l; py += Math.sin(a)*l; L.push([px, py]) } rays.push(L) }
+  for (let k = 1; k < 8; k++) for (let i = 0; i < n; i++){ const A = rays[i], B = rays[(i+1)%n];
+    if (Math.random() < .8 - k*.09) links.push([A[k], B[k], k]);
+    if (Math.random() < .5) facets.push([A[k], B[k], B[k+1], A[k+1], k, rnd(-.16, .2)]) }
+  return { rays, links, facets, t: 0 } }
+function drawCracks(g, c, k, w){
+  for (const [a, b, d, e, n, v] of c.facets) if (n < k-1){ g.fillStyle = v > 0 ? 'rgba(255,255,255,' + v + ')' : 'rgba(8,14,22,' + -v + ')'; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.lineTo(...d); g.lineTo(...e); g.fill() }
+  for (const [col, o, m] of [['rgba(8,14,22,.6)', w, 1.3], ['rgba(245,251,255,.88)', 0, 1]]){ g.strokeStyle = col; g.lineWidth = w*m; g.beginPath();
+    for (const L of c.rays){ g.moveTo(L[0][0]+o, L[0][1]+o); for (let i = 1; i < L.length && i < k; i++) g.lineTo(L[i][0]+o, L[i][1]+o) }
+    for (const [a, b, n] of c.links) if (n < k-1){ g.moveTo(a[0]+o, a[1]+o); g.lineTo(b[0]+o, b[1]+o) } g.stroke() } }
+
+function step(dt){
+  clock += dt; shake = Math.max(0, shake - dt*3); if (cracks) cracks.t += dt;
+  for (const b of bits){ b.t += dt; if (!b.ring){ b.x += b.vx*dt; b.y += b.vy*dt; b.vy += 900*dt; if (b.spin) b.a += b.spin*dt } } bits = bits.filter(b => b.t < b.life);
+  for (const t of texts) t.t += dt; texts = texts.filter(t => t.t < .9);
+  P.f += (P.ft - P.f)*Math.min(1, dt*8);
+  if (mode === 'dead'){ if (P.sunk) P.y += 50*dt; tm.end -= dt; if (tm.end <= 0) finish(); return }
+  if (mode !== 'play') return;
+  if (P.wait) return;
+  tm.tap -= dt; P.safe -= dt; P.happy -= dt; P.call -= dt;
+  P.vy += grav()*dt; P.x += P.vx*dt; P.y += P.vy*dt; P.a += P.va*dt; P.va *= 1 - .5*dt;
+  if (P.call > 0) P.x += Math.sin(clock*75)*1.1, P.vx += Math.sin(clock*4)*260*dt;
+  if (P.x < 42){ P.x = 42; P.vx = Math.abs(P.vx)*.8; P.va *= -.8 } if (P.x > W-42){ P.x = W-42; P.vx = -Math.abs(P.vx)*.8; P.va *= -.8 }
+  if (P.y < 70){ P.y = 70; P.vy = Math.max(P.vy, 60) }
+
+  // предметы
+  if ((tm.item -= dt) <= 0){ tm.item = rnd(2.8, 4.4); const r = Math.random();
+    const k = r < .16 && !P.case ? 'case' : r < .36 && !P.glass ? 'glass' : 'screw';
+    items.push({ k, x: rnd(50, W-50), y: rnd(H*.24, H*.62), t: 0 }) }
+  for (const i of items){ i.t += dt;
+    if (Math.hypot(i.x-P.x, i.y-P.y) < 62){ i.t = 99; haptic('light'); tone(660, 990, .1, 'sine', .15); tone(990, 1320, .14, 'sine', .15, .08);
+      if (i.k === 'screw'){ run.screws++; add(2, i.x, i.y - 30); burst(i.x, i.y, 10, '#ffdf8a', 170, 2.5) }
+      else { P[i.k] = true; say(i.k === 'case' ? 'Чехол!' : 'Стекло!', i.x, i.y - 30) } } }
+  items = items.filter(i => i.t < 7);
+
+  // лужа
+  if (score >= 8){ if (puddle){ puddle.t += dt; if (puddle.t > puddle.life) puddle = null, tm.puddle = 1.2 }
+    else if ((tm.puddle -= dt) <= 0) puddle = { x: rnd(80, W-80), w: 62 + Math.min(score, 60)*.45, t: 0, life: rnd(8, 12) } }
+  // звонок
+  if (score >= 18 && (tm.call -= dt) <= 0){ tm.call = rnd(10, 15); P.call = 2.2; if (Math.cos(P.ft) < 0) P.ft += Math.PI; haptic('heavy'); for (let k = 0; k < 3; k++) { tone(880, 880, .12, 'square', .05, k*.45); tone(1175, 1175, .12, 'square', .05, k*.45+.13) } }
+  // кот
+  if (score >= 9){ if (!cat){ if ((tm.cat -= dt) <= 0){ const s = P.x > W/2 ? 1 : -1; cat = { s, y: clamp(P.y + rnd(-60, 60), H*.28, ground() - 120), t: 0, hit: false }; tone(520, 780, .28, 'sawtooth', .035) } }
+    else { cat.t += dt; const r = reach();
+      if (r > 20 && !cat.hit && P.safe <= 0){ const tip = cat.s < 0 ? r : W - r, nx = cat.s < 0 ? Math.min(P.x, tip) : Math.max(P.x, tip);
+        if (Math.hypot(P.x-nx, P.y-cat.y) < 60){ cat.hit = true; P.safe = .7; P.vx = -cat.s*270; P.vy = -300; P.va = -cat.s*7; shake = calm ? 0 : .45; noise(.12, 1800, .35); haptic('heavy');
+          if (P.glass){ P.glass = false; burst(P.x, P.y, 26, '#fff', 300, 8, 'shard'); say('Стекло спасло', P.x, P.y - 80) }
+          else if (++P.hurt >= 2) return die('cat'); else { burst(P.x, P.y, 14, '#eef8fd', 240, 6, 'shard'); say('Трещина!', P.x, P.y - 80) } } }
+      if (cat.t > 1.75){ if (!cat.hit) run.cat++; cat = null; tm.cat = rnd(4.2, 6.5) - Math.min(score, 80)*.03 } } }
+  // земля
+  const half = Math.abs(Math.cos(P.a))*68 + Math.abs(Math.sin(P.a))*36;
+  if (P.y + half > ground() + 12){ P.y = ground() + 12 - half;
+    if (puddle && Math.abs(P.x - puddle.x) < puddle.w + 8) return die('water');
+    if (!P.case) return die('road');
+    const extra = P.spare; if (extra) P.spare = false; else P.case = false; P.vy = -kick()*1.12; P.va = rnd(-5, 5); shake = calm ? 0 : .4; noise(.12, 500, .5); haptic('heavy'); say('Чехол спас!', P.x, P.y - 90);
+    bits.push({ x: P.x, y: P.y, vx: P.vx > 0 ? -170 : 170, vy: -420, a: P.a, spin: 7, shell: 1, t: 0, life: 1.3 }) }
+}
+function reach(){ if (!cat) return 0; const t = cat.t - .85, m = W*.56; return t < 0 ? 0 : t < .16 ? m*(t/.16) : t < .45 ? m : t < .85 ? m*(1-(t-.45)/.4) : 0 }
+
+/* ───────── РИСОВАНИЕ ───────── */
+function rr(g, x, y, w, h, r){ g.beginPath(); g.moveTo(x+r, y); g.arcTo(x+w, y, x+w, y+h, r); g.arcTo(x+w, y+h, x, y+h, r); g.arcTo(x, y+h, x, y, r); g.arcTo(x, y, x+w, y, r); g.closePath() }
+function box(g, x, y, w, h, r, c){ g.fillStyle = c; rr(g, x, y, w, h, r); g.fill() }
+function el(g, x, y, a, b, c){ g.fillStyle = c; g.beginPath(); g.ellipse(x, y, a, b, 0, 0, 6.29); g.fill() }
+const IMG = {}; for (const [k, src] of Object.entries({ bg: 'assets/bg.webp', cat: 'assets/cat.webp', paw: 'assets/paw.webp', screw: 'assets/screw.webp', witch: 'assets/witch.webp', schoolboy: 'assets/schoolboy.webp' })){ const i = IMG[k] = new Image(); i.onload = () => { if (k === 'bg' && cv.width) paintBg() }; i.src = src }
+const photoTop = () => Math.min(216, Math.max(H - 72 - 589, Math.min(24, H - 72 - 506)));   // вывеска всегда видна целиком
+function paintBg(){
+  bg = document.createElement('canvas'); bg.width = cv.width; bg.height = cv.height; const g = bg.getContext('2d'); g.scale(S, S);
+  g.fillStyle = '#8d9a9f'; g.fillRect(0, 0, W, H); if (!IMG.bg.complete || !IMG.bg.naturalWidth) return;
+  // фото 720×1280 шириной во весь экран; над ним 400 px достроенного фасада под счёт
+  const k = W/720, h = 1280*k, y = photoTop();
+  g.drawImage(IMG.bg, 0, y - 400*k, W, 1680*k);
+  const e = y + 34, q = g.createLinearGradient(0, 0, 0, e); q.addColorStop(0, 'rgba(12,17,26,.86)'); q.addColorStop(.6, 'rgba(12,17,26,.7)'); q.addColorStop(1, 'rgba(12,17,26,0)'); g.fillStyle = q; g.fillRect(0, 0, W, e);
+}
+const lin = (g, x0, y0, x1, y1, ...c) => { const q = g.createLinearGradient(x0, y0, x1, y1); c.forEach((v, i) => q.addColorStop(i/(c.length-1), v)); return q };
+/* ───────── iPhone 18 Pro, Burgundy: 150 × 71,9 × 8,75 мм ───────── */
+const BW = 58, BH = 121, TH = 7;
+const sprite = fn => { const c = document.createElement('canvas'); c.width = 84*6; c.height = 184*6; const g = c.getContext('2d'); g.scale(6, 6); g.translate(42, 98); fn(g); return c };
+const put = (g, c) => g.drawImage(c, -42, -98, 84, 184);
+const SCREEN0 = (() => { const c = document.createElement('canvas'); c.width = 324; c.height = 702; const g = c.getContext('2d'); g.scale(6, 6);
+  g.fillStyle = lin(g, 0, 0, 54, 117, '#3a0d1b', '#1c060e'); g.fillRect(0, 0, 54, 117);
+  // складки света на обоях
+  for (let i = 0; i < 6; i++){ const y = 34 + i*15; g.beginPath(); g.moveTo(-4, y+26); g.bezierCurveTo(14, y-22, 30, y+34, 60, y-14); g.lineTo(60, 130); g.lineTo(-4, 130); g.closePath();
+    g.fillStyle = lin(g, 6, y-8, 26, y+34, ['#f08a7c', '#d9536a', '#b52f55', '#8f1f45', '#641535', '#430e26'][i], ['#a02746', '#7e1a3d', '#5f1331', '#470d27', '#31091b', '#200612'][i], '#1c050f'); g.fill() }
+  return c })();
+const FRAME = ['#d08a96', '#7d3443', '#a75565', '#4a1a26', '#8f4352'];
+const FRONT0 = sprite(g => {
+  g.fillStyle = '#6b2938'; g.fillRect(28.6, -27, 1.5, 21); g.fillRect(28.6, 12, 1.2, 15); for (const [y, l] of [[-38, 7], [-26, 11], [-12, 11]]) g.fillRect(-30.1, y, 1.5, l);
+  box(g, -29, -60.5, BW, BH, 13.5, lin(g, -29, -60, 29, 60, ...FRAME));
+  g.fillStyle = 'rgba(225,170,178,.6)'; for (const y of [-44, 44]){ g.fillRect(-29, y, 1.7, .9); g.fillRect(27.3, y, 1.7, .9) }
+  box(g, -27.4, -58.9, 54.8, 117.8, 12, '#050507') });
+const BACK0 = sprite(g => {
+  g.fillStyle = '#6b2938'; for (const [y, l] of [[-38, 7], [-26, 11], [-12, 11]]) g.fillRect(28.6, y, 1.5, l); g.fillRect(-30.1, -27, 1.5, 21);
+  box(g, -29, -60.5, BW, BH, 13.5, lin(g, -29, -60, 29, 60, ...FRAME));
+  box(g, -27.9, -59.4, 55.8, 118.8, 12.5, lin(g, -28, -60, 28, 60, '#8e3f50', '#6c2938', '#54202c', '#451923'));
+  // стеклянная вставка
+  box(g, -25.6, -18, 51.2, 75, 10, lin(g, -25, -18, 25, 57, '#6e2b3a', '#59212e', '#431722')); g.strokeStyle = 'rgba(30,6,13,.65)'; g.lineWidth = .6; g.stroke();
+  g.strokeStyle = 'rgba(230,150,165,.22)'; g.lineWidth = .4; rr(g, -25.1, -17.5, 50.2, 74, 9.6); g.stroke();
+  // площадка камер
+  g.save(); g.shadowColor = 'rgba(20,3,8,.85)'; g.shadowBlur = 18; g.shadowOffsetY = 9; box(g, -27, -58.6, 54, 37.6, 11.5, '#6a2736'); g.restore();
+  box(g, -27, -58.6, 54, 37.6, 11.5, lin(g, -27, -58, 27, -21, '#dc97a3', '#8a3d4d', '#5a212e', '#a8596a'));
+  box(g, -26.1, -57.7, 52.2, 35.8, 10.7, lin(g, -26, -58, 26, -21, '#7e3546', '#642532', '#53202b'));
+  for (const [x, y] of [[-16.2, -48.8], [-16.2, -30.8], [-.8, -39.8]]){
+    g.save(); g.shadowColor = 'rgba(15,2,6,.8)'; g.shadowBlur = 10; g.shadowOffsetY = 6; el(g, x, y, 8.3, 8.3, '#6a2736'); g.restore();
+    el(g, x, y, 8.3, 8.3, lin(g, x-8, y-8, x+8, y+8, '#e8a7b2', '#83394a', '#4b1a26', '#b0606f')); el(g, x, y, 7.3, 7.3, '#08080b');
+    el(g, x, y, 5.4, 5.4, lin(g, x-5, y-5, x+5, y+5, '#25272f', '#0b0c10')); el(g, x, y, 3.7, 3.7, '#050609'); el(g, x, y, 2.6, 2.6, lin(g, x-2, y-2, x+3, y+3, '#3b4f86', '#17182b', '#5b2d55'));
+    g.strokeStyle = 'rgba(255,255,255,.28)'; g.lineWidth = .5; g.beginPath(); g.arc(x, y, 6.5, 3.5, 5.1); g.stroke(); el(g, x-1.3, y-1.5, .9, .7, 'rgba(255,255,255,.85)') }
+  el(g, 18.8, -49.6, 3.4, 3.4, '#4a1a25'); el(g, 18.8, -49.6, 2.9, 2.9, lin(g, 16, -52, 21, -47, '#fffdf4', '#e6dcc4', '#fff')); el(g, 18.8, -39.8, .6, .6, '#16060a'); el(g, 18.8, -30.4, 3, 3, '#101014');
+  g.fillStyle = 'rgba(225,165,175,.4)'; g.fillRect(-29, -46, 1.6, .9); g.fillRect(27.4, -46, 1.6, .9); g.fillRect(-29, 45, 1.6, .9); g.fillRect(27.4, 45, 1.6, .9) });
+const NOW = []; const tick = () => { const d = new Date(); NOW[0] = d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); NOW[1] = d.toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'short' }) }; tick(); setInterval(tick, 5000);
+let small = null, full = null;
+// перекраска бордовых пикселей в тон другого цвета корпуса
+function tint(src, ramp, all){ const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const g = c.getContext('2d'); g.drawImage(src, 0, 0); const m = g.getImageData(0, 0, c.width, c.height), d = m.data;
+  for (let i = 0; i < d.length; i += 4){ const r = d[i], a = d[i+1], b = d[i+2]; if (!d[i+3] || !(all || (r > a && r > b && r - Math.min(a, b) > r*.24))) continue;
+    const l = (r*.5 + a*.25 + b*.25)/255, t = l < .28 ? l/.28 : Math.min(1, (l-.28)/.42), [p, q] = l < .28 ? [ramp[0], ramp[1]] : [ramp[1], ramp[2]];
+    for (let k = 0; k < 3; k++) d[i+k] = p[k] + (q[k]-p[k])*t }
+  g.putImageData(m, 0, 0); return c }
+const BODY = [{ front: FRONT0, back: BACK0, screen: SCREEN0 }];
+const body = i => BODY[i] = BODY[i] || { front: tint(FRONT0, COLORS[i].body), back: tint(BACK0, COLORS[i].body), screen: tint(SCREEN0, COLORS[i].wall, true) };
+function phone(g, o, x, y, a, sc = 1){
+  small = small || makeCracks(18, -38, 11, .3); full = full || makeCracks(-8, 14, 17, .42);
+  const c = Math.cos(o.f), s = Math.sin(o.f), front = c >= 0, cc = Math.max(Math.abs(c), .015), as = Math.abs(s), solid = o.case && skin > 0;
+  g.save(); g.translate(x, y); g.rotate(a); g.scale(sc*1.12, sc*1.12);
+  // силуэт с боковой гранью: даёт толщину при перевороте
+  const hw = (solid ? 34 : 29)*cc + (solid ? 5 : TH/2)*as, hh = solid ? 65 : 60.5, r = Math.min(13.5, hw*.95), pal = solid ? [SHADE[skin][0], SHADE[skin][1], SHADE[skin][2]] : COLORS[color].edge;
+  g.save(); g.shadowColor = 'rgba(8,12,18,.6)'; g.shadowBlur = 16*S; g.shadowOffsetY = 9*S; g.shadowOffsetX = 5*S; box(g, -hw, -hh, hw*2, hh*2, r, lin(g, -hw, 0, hw, 0, ...pal)); g.restore();
+  if (o.case && !solid && as > .05){ g.fillStyle = 'rgba(225,240,248,.3)'; const w = 33*cc + 5*as; rr(g, -w, -64.5, w*2, 129, Math.min(16, w*.95)); g.fill() }
+  g.translate((front ? 1 : -1)*TH/2*s, 0); g.scale(cc, 1);
+  if (front){ if (solid) put(g, shellOf('front')); put(g, body(color).front); screen(g, o, a + o.f) }
+  else { put(g, body(color).back); if (solid) put(g, shellOf('back'));
+    g.save(); rr(g, -28, -59.5, 56, 119, 12.5); g.clip(); if (o.hurt === 1) drawCracks(g, small, 7, .5); const sh = Math.sin(a*1.3 + o.f*2 + .4)*40; g.fillStyle = lin(g, -40+sh, -60, 26+sh, 40, 'rgba(255,205,212,0)', 'rgba(255,205,212,.05)', 'rgba(255,215,222,.27)', 'rgba(255,205,212,.04)', 'rgba(255,205,212,0)'); g.fillRect(-29, -61, 58, 122); g.restore() }
+  if (o.case && !solid) put(g, front ? shellOf('front') : shellOf('back'));
+  g.restore() }
+function screen(g, o, a){
+  g.save(); rr(g, -26.3, -57.8, 52.6, 115.6, 11); g.clip();
+  const call = o.call > 0, dead = o.dead, txt = (s, y, f, c = '#fff', x = 0) => { g.fillStyle = c; g.font = f + ' Onest, sans-serif'; g.fillText(s, x, y) };
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  if (dead){ g.fillStyle = '#080a0e'; g.fillRect(-28, -59, 56, 118);
+    if (!o.sunk){ g.globalAlpha = .8; for (const [lx, w, c] of [[9, 1, '#4dff9a'], [12, .6, '#ff4fd0'], [-19, .8, '#e8f4ff'], [21, 1.4, '#5fd2ff']]){ g.fillStyle = c; g.fillRect(lx, -59, w, 118) } g.globalAlpha = 1 }
+    else { g.fillStyle = lin(g, 0, 10, 0, 58, 'rgba(120,170,190,0)', 'rgba(120,170,190,.55)'); g.fillRect(-28, 10, 56, 49) } }
+  else if (call){ g.fillStyle = lin(g, 0, -56, 0, 56, '#4a2430', '#150b10'); g.fillRect(-28, -59, 56, 118); txt('Мама', -28, '600 13px'); txt('входящий', -15, '500 7.5px', '#e0c9cf');
+    for (const [k, c] of [[-1, '#eb4438'], [1, '#34c25b']]){ el(g, k*13, 36, 8.5, 8.5, c); g.save(); g.translate(k*13, 36); g.rotate(k < 0 ? 2.35 : 0); g.strokeStyle = '#fff'; g.lineWidth = 2.6; g.lineCap = 'round'; g.beginPath(); g.arc(2.5, -2.5, 5, 1.75, 2.95); g.stroke(); g.restore() } }
+  else { g.drawImage(body(color).screen, -26.5, -58, 53, 116); txt(NOW[0], -31, '600 18px'); txt(NOW[1], -44, '500 6.5px', 'rgba(255,255,255,.92)');
+    const fear = !o.wait && o.y > ground() - 260 && o.vy > 0, m = o.happy > 0 ? 'Фух!' : fear ? 'Лови!' : '';
+    if (m){ box(g, -23, -14, 46, 21, 6.5, 'rgba(250,251,252,.93)'); txt(m, -3.2, '700 13px', '#17202b') }
+    box(g, -8, 54.4, 16, 1.2, .6, 'rgba(255,255,255,.85)') }
+  if (o.hurt === 1) drawCracks(g, small, 9, .5); if (o.hurt > 1 && !o.sunk) drawCracks(g, full, 10, .55);
+  const sh = Math.sin(a*1.3 + .6)*34; g.fillStyle = lin(g, -40+sh, -60, 30+sh, 40, 'rgba(255,255,255,0)', 'rgba(255,255,255,.04)', 'rgba(255,255,255,.24)', 'rgba(255,255,255,.03)', 'rgba(255,255,255,0)'); g.fillRect(-28, -59, 56, 118);
+  g.restore(); box(g, -6.2, -54.6, 12.4, 3.7, 1.85, '#000'); el(g, 4.1, -52.75, .9, .9, '#1c2c49');
+  if (o.glass){ g.fillStyle = 'rgba(205,235,250,.16)'; rr(g, -27.6, -59, 55.2, 118, 12); g.fill(); g.strokeStyle = lin(g, -30, -60, 30, 60, '#fff', 'rgba(170,220,245,.6)', '#fff'); g.lineWidth = 1.8; g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.3)'; g.beginPath(); g.moveTo(-26, 24); g.lineTo(26, -46); g.lineTo(26, -36); g.lineTo(-26, 36); g.fill() } }
+/* чехлы: 0 прозрачный, остальные силикон с вырезом под камеры */
+const SHADE = [null, ['#58bb6d', '#2a8a48', '#12502a'], ['#ffc4d6', '#ea8fae', '#a7516f'], ['#fff0b0', '#c9942a', '#ffe28a', '#80560c'],
+  ['#c9f2e2', '#8fd3bb', '#559a83'], ['#ff6a62', '#dc2a33', '#8d101c'], ['#4a4d53', '#26282c', '#0e0f11'], ['#8a8f62', '#666b42', '#3d4126'],
+  ['#b07a4c', '#855330', '#4c2c17'], ['#f0c078', '#d99a4a', '#97622a'], ['#ffffff', '#eceef0', '#b4b9be'], ['#38357a', '#1b1c4a', '#0a0b22'],
+  ['#ffffff', '#f1f4f8', '#bcc7d6'], ['#3a2f2e', '#1d1716', '#0b0808'], ['#24365c', '#13203c', '#080f20'], ['#a8f0ff', '#d9b3ff', '#ffc9e6', '#b8ffd9', '#a9c8ff']];
+const EARS = { 2: '#c46c8a', 10: '#3a3c41' };
+// рисунки чехлов; каждый рисует внутри контура, r() даёт одинаковый узор при каждом запуске
+const ART = {
+  1: g => { g.strokeStyle = 'rgba(12,62,30,.75)'; g.lineWidth = 4; for (let i = 0; i < 9; i++){ g.beginPath(); for (let x = -34; x <= 34; x += 2) g.lineTo(x, -60 + i*15 + Math.sin(x*.7 + i)*2.2); g.stroke() } },
+  5: g => { for (let j = 0; j < 12; j++) for (let i = 0; i < 6; i++){ const x = -33 + i*13 + (j%2)*6.5, y = -60 + j*11; g.save(); g.translate(x, y); g.rotate(.12); el(g, .5, .8, 1.7, 2.7, 'rgba(110,8,18,.6)'); el(g, 0, 0, 1.4, 2.3, '#ffd97a'); g.restore() }
+    g.fillStyle = '#3f9b4a'; for (let i = 0; i < 9; i++){ const x = -36 + i*9; g.beginPath(); g.moveTo(x-6, -66); g.lineTo(x+6, -66); g.lineTo(x, -57 + (i%2)*3); g.fill() } },
+  6: g => { for (let j = 0; j < 34; j++) for (let i = 0; i < 18; i++){ const v = (i + j)%4 < 2, x = -36 + i*4, y = -66 + j*4; g.fillStyle = v ? lin(g, x, y, x+4, y, '#1a1b1e', '#53565d', '#1a1b1e') : lin(g, x, y, x, y+4, '#0d0e10', '#33353a', '#0d0e10'); g.fillRect(x, y, 3.8, 3.8) } },
+  7: (g, r) => { for (const c of ['#3c4227', '#a39d6c', '#23271a', '#565c37']) for (let n = 0; n < 11; n++){ const x = r()*76-38, y = r()*136-68; g.fillStyle = c; g.beginPath(); for (let k = 0; k <= 9; k++){ const a = k/9*6.283, q = 5 + r()*7; g.lineTo(x + Math.cos(a)*q*1.5, y + Math.sin(a)*q*.8) } g.fill() } },
+  8: (g, r) => { for (let i = 0; i < 26; i++){ const x = -35 + i*2.8; g.strokeStyle = i%3 ? 'rgba(62,30,12,.42)' : 'rgba(222,168,112,.35)'; g.lineWidth = .5 + r()*1.1; g.beginPath(); for (let y = -66; y <= 66; y += 3){ const d = y - 28; g.lineTo(x + Math.sin(y*.035 + i*.12)*3 + Math.sign(x-4)*7*Math.exp(-d*d/160)*Math.exp(-Math.abs(x-4)/14), y) } g.stroke() } el(g, 4, 28, 3, 7, 'rgba(58,26,10,.8)') },
+  9: (g, r) => { for (let j = 0; j < 12; j++) for (let i = 0; i < 6; i++){ const x = -32 + i*13 + (j%2)*6 + r()*4-2, y = -61 + j*11 + r()*4-2, s = 3 + r()*1.4, a = r()*6; el(g, x, y, s*.8, s*.7, '#a3652a'); g.strokeStyle = '#2f1a0d'; g.lineWidth = 2; for (let k = 0; k < 3; k++){ g.beginPath(); g.arc(x, y, s, a + k*2.1, a + k*2.1 + 1.35); g.stroke() } } },
+  10: g => { for (const k of [-1, 1]){ g.save(); g.translate(k*13, 8); g.rotate(k*.5); el(g, 0, 0, 7.5, 10, '#23252a'); g.restore(); el(g, k*11.5, 7, 3.4, 3.8, '#fff'); el(g, k*11, 7.500, 2, 2.4, '#101114') } el(g, 0, 20, 4, 2.8, '#23252a'); g.strokeStyle = '#23252a'; g.lineWidth = 1.6; g.lineCap = 'round'; g.beginPath(); g.arc(-4, 23, 4, .2, 2.2); g.stroke(); g.beginPath(); g.arc(4, 23, 4, .95, 2.95); g.stroke(); el(g, -21, 23, 4.5, 2.8, 'rgba(244,150,170,.6)'); el(g, 21, 23, 4.5, 2.8, 'rgba(244,150,170,.6)') },
+  11: (g, r) => { const neb = (x, y, s, c) => { const q = g.createRadialGradient(x, y, 0, x, y, s); q.addColorStop(0, c); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(-36, -66, 72, 132) }; neb(-14, 10, 38, 'rgba(196,70,150,.55)'); neb(18, 44, 40, 'rgba(50,130,220,.55)');
+    for (let n = 0; n < 90; n++){ const s = .25 + r()*r()*1.1; el(g, r()*68-34, r()*130-65, s, s, 'rgba(255,255,255,' + (.5 + r()*.5) + ')') } el(g, 9, 14, 10.500, 10.500, lin(g, 0, 4, 18, 24, '#ffd9a0', '#d8814e', '#5e2a3c')); g.save(); g.translate(9, 14); g.rotate(-.35); g.strokeStyle = 'rgba(255,226,190,.85)'; g.lineWidth = 1.6; g.beginPath(); g.ellipse(0, 0, 18, 4.500, 0, -.45, 3.6); g.stroke(); g.restore() },
+  12: g => { const B = ['#123c8c', '#2f66c4', '#8fb2e6'], flower = (x, y, s) => { for (let k = 0; k < 7; k++){ g.save(); g.translate(x, y); g.rotate(k/7*6.283); el(g, 0, -s*.62, s*.3, s*.48, lin(g, 0, -s, 0, 0, B[2], B[1], B[0])); g.restore() } el(g, x, y, s*.24, s*.24, '#fff'); el(g, x, y, s*.15, s*.15, B[0]) };
+    const curl = (x, y, a, l) => { g.save(); g.translate(x, y); g.rotate(a); g.strokeStyle = B[0]; g.lineWidth = 1.1; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(l*.5, -l*.45, l, 0); g.arc(l-2.200, 0, 2.200, 0, 4.2); g.stroke(); for (const t of [.35, .65]){ g.save(); g.translate(l*t, -l*.21); g.rotate(-.9); el(g, 2.600, 0, 3.200, 1.300, B[1]); g.restore() } g.restore() };
+    for (const a of [-.5, .9, 2.4, 3.9]) curl(0, 18, a, 25); curl(-6, 46, .3, 24); curl(8, 48, 2.7, 24); curl(-10, -8, .2, 26); flower(0, 18, 14); flower(-20, 46, 8); flower(20, 46, 8); flower(-21, -8, 6.500); flower(21, -6, 6.500); g.strokeStyle = B[0]; g.lineWidth = 1.2; rr(g, -31.500, -62.500, 63, 125, 14.500); g.stroke() },
+  13: (g, r) => { const q = []; for (let n = 0; n < 17; n++) q.push([r()*60-30, r()*124-62]); g.lineCap = 'round'; const L = []; for (const [x, y] of q){ let X = x, Y = y, a = r()*6; const P = [[X, Y]]; for (let k = 0; k < 7; k++){ a += r()*1.6-.8; X += Math.cos(a)*6; Y += Math.sin(a)*6; P.push([X, Y]) } L.push(P) }
+    for (const [w, c] of [[6, 'rgba(255,70,10,.2)'], [3, 'rgba(255,92,18,.6)'], [1.5, '#ffb03a'], [.6, '#fff3c0']]){ g.lineWidth = w; g.strokeStyle = c; for (const P of L){ g.beginPath(); for (const p of P) g.lineTo(...p); g.stroke() } } },
+  14: g => { g.save(); g.translate(0, 22); g.rotate(-Math.PI/2); g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowOffsetY = 5; g.shadowBlur = 5; g.fillStyle = '#f4f7fa'; g.font = '12.500px Dela, "Arial Black"'; g.fillText('ЭПИЦЕНТР', 0, -5, 74); g.font = '600 6.600px Onest, sans-serif'; g.fillText('цифровой техники', 0, 7, 74); g.restore() },
+  15: g => { for (let i = 0; i < 9; i++){ g.fillStyle = ['rgba(120,230,255,.45)', 'rgba(255,150,230,.45)', 'rgba(255,245,150,.4)', 'rgba(150,255,200,.4)'][i%4]; g.beginPath(); g.moveTo(-36, -70 + i*19); g.lineTo(36, -98 + i*19); g.lineTo(36, -88 + i*19); g.lineTo(-36, -54 + i*19); g.fill() } }
+};
+const hole = g => { g.save(); g.globalCompositeOperation = 'destination-out'; box(g, -27.6, -59.2, 55.2, 38.8, 12, '#000'); g.restore(); g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = 1.2; rr(g, -27.6, -59.2, 55.2, 38.8, 12); g.stroke() };
+const seeded = s => () => (s = (s*16807) % 2147483647) / 2147483647;
+function shellSprite(n, side){
+  if (!n){ const edge = g => {
+      g.strokeStyle = 'rgba(228,241,248,.42)'; g.lineWidth = 4; rr(g, -31, -62.5, 62, 125, 15); g.stroke();
+      g.strokeStyle = lin(g, -33, -64, 33, 64, '#fff', 'rgba(255,255,255,.25)', 'rgba(255,255,255,.9)'); g.lineWidth = .9; rr(g, -33, -64.5, 66, 129, 16.5); g.stroke();
+      g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = .6; rr(g, -29.4, -60.9, 58.8, 121.8, 13.8); g.stroke() };
+    return sprite(side === 'front' ? edge : g => { box(g, -29, -60.5, 58, 121, 13.5, 'rgba(235,244,250,.09)'); hole(g); edge(g);
+      g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 2.6; g.beginPath(); g.arc(0, 14, 16.5, 0, 6.29); g.stroke(); box(g, -1.3, 36, 2.6, 11, 1.3, 'rgba(255,255,255,.8)') }) }
+  const c = SHADE[n];
+  return sprite(g => {
+    if (EARS[n]) for (const k of [-1, 1]) if (n === 10) el(g, k*24, -63, 11, 11, EARS[n]); else for (const [z, f] of [[0, lin(g, 0, -86, 0, -50, c[0], c[1])], [1, EARS[n]]]){ g.fillStyle = f; g.beginPath(); g.moveTo(k*(33-z*5), -52); g.quadraticCurveTo(k*(35-z*4), -78+z*6, k*(29-z*2), -84+z*8); g.quadraticCurveTo(k*(18+z), -80+z*6, k*(8+z*6), -62); g.fill() }
+    box(g, -34, -65, 68, 130, 17, lin(g, -34, -65, 34, 65, ...c));
+    if (ART[n]){ g.save(); rr(g, -34, -65, 68, 130, 17); g.clip(); ART[n](g, seeded(n*977 + 11)); g.fillStyle = lin(g, -34, -65, 34, 65, 'rgba(255,255,255,.2)', 'rgba(255,255,255,0)', 'rgba(0,0,0,.24)'); g.fillRect(-35, -66, 70, 132); g.restore() }
+    g.strokeStyle = lin(g, -34, -65, 34, 65, 'rgba(255,255,255,.75)', 'rgba(255,255,255,.08)', 'rgba(0,0,0,.35)'); g.lineWidth = 1.4; rr(g, -33, -64, 66, 128, 16); g.stroke();
+    if (side === 'front'){ g.strokeStyle = 'rgba(0,0,0,.42)'; g.lineWidth = 1.6; rr(g, -29.6, -61.1, 59.2, 122.2, 14); g.stroke() } else hole(g) }) }
+// в памяти держим крупные картинки только надетого чехла
+let worn = { n: -1 }; const shellOf = side => { if (worn.n !== skin) worn = { n: skin }; return worn[side] = worn[side] || shellSprite(skin, side) };
+function hollow(g){ put(g, shellOf('back')) }
+const thumbs = {}, queue = []; let drawing = false;   // миниатюры рисуются по одной, чтобы магазин открывался сразу
+function drain(){ const f = queue.shift(); drawing = !!f; if (f){ f(); setTimeout(drain, 0) } }
+function thumb(s, c){ const key = s + ':' + c; if (thumbs[key]) return thumbs[key]; const v = thumbs[key] = document.createElement('canvas'); v.width = 276; v.height = 402; queue.push(() => { const g = v.getContext('2d'); g.scale(3, 3); g.translate(46, 73); g.scale(.86, .86); g.imageSmoothingQuality = 'high'; put(g, body(c).back); if (s >= 0) put(g, shellSprite(s, 'back')) }); if (!drawing){ drawing = true; setTimeout(drain, 0) } return v }
+function drawItem(i){
+  const g = ctx, left = 7 - i.t; if (left < 1.5 && Math.sin(i.t*20) > .3) return;
+  const s = Math.min(1, i.t*6); g.save(); g.translate(i.x, i.y + Math.sin(i.t*3)*4); g.scale(s, s);
+  const q = g.createRadialGradient(0, 0, 6, 0, 0, 42); q.addColorStop(0, 'rgba(255,244,214,.9)'); q.addColorStop(.45, 'rgba(255,240,200,.42)'); q.addColorStop(1, 'rgba(255,240,200,0)'); g.fillStyle = q; g.fillRect(-42, -42, 84, 84);
+  g.shadowColor = 'rgba(8,12,18,.5)'; g.shadowBlur = 6*S; g.shadowOffsetY = 3*S;
+  if (i.k === 'screw'){ g.rotate(Math.sin(i.t*1.8)*.25); g.drawImage(IMG.screw, -25, -16, 50, 32) }
+  else if (i.k === 'case'){ g.rotate(.18); g.scale(.46, .46); if (!skin) box(g, -31, -62, 62, 124, 15, 'rgba(196,222,236,.9)'); g.shadowColor = 'transparent'; if (!skin){ g.strokeStyle = '#6f8fa0'; g.lineWidth = 2; rr(g, -33, -64, 66, 128, 16); g.stroke() } hollow(g) }
+  else { g.rotate(.22); box(g, -13, -26, 26, 52, 5, lin(g, -13, -26, 13, 26, 'rgba(240,250,255,.95)', 'rgba(140,195,218,.75)', 'rgba(235,248,255,.92)')); g.shadowColor = 'transparent'; g.strokeStyle = '#fff'; g.lineWidth = 1.4; g.stroke(); g.fillStyle = 'rgba(255,255,255,.75)'; g.beginPath(); g.moveTo(-12, 8); g.lineTo(12, -20); g.lineTo(12, -12); g.lineTo(-12, 16); g.fill() }
+  g.restore() }
+function drawWitch(){
+  const g = ctx, t = cat.t, peek = Math.min(1, t/.22) * (t > 1.5 ? Math.max(0, (1.75-t)/.25) : 1), e = 1 - (1-peek)**2, r = reach();
+  g.save(); if (cat.s > 0){ g.translate(W, 0); g.scale(-1, 1) } g.translate(0, cat.y);
+  const bx = Math.max(-70, -100 + e*125 + Math.max(0, r - 60) * 0.55);
+  g.save(); g.translate(bx, -10 + Math.sin(t*8)*4);
+  g.shadowColor = 'rgba(8,12,18,.48)'; g.shadowBlur = 12*S; g.shadowOffsetY = 7*S;
+  if (IMG.witch && IMG.witch.complete && IMG.witch.naturalWidth){
+    const h = 150, w = h * IMG.witch.naturalWidth / IMG.witch.naturalHeight;
+    g.drawImage(IMG.witch, -w*0.42, -h*0.58, w, h);
+  }
+  g.restore(); g.restore();
+}
+function drawSchoolboy(){
+  const g = ctx, t = cat.t, peek = Math.min(1, t/.22) * (t > 1.5 ? Math.max(0, (1.75-t)/.25) : 1), e = 1 - (1-peek)**2, r = reach();
+  g.save(); if (cat.s > 0){ g.translate(W, 0); g.scale(-1, 1) } g.translate(0, cat.y);
+  const bx = Math.max(-70, -100 + e*125 + Math.max(0, r - 60) * 0.55);
+  g.save(); g.translate(bx, -6 + Math.sin(t*12)*3);
+  g.shadowColor = 'rgba(8,12,18,.48)'; g.shadowBlur = 12*S; g.shadowOffsetY = 7*S;
+  if (IMG.schoolboy && IMG.schoolboy.complete && IMG.schoolboy.naturalWidth){
+    const h = 155, w = h * IMG.schoolboy.naturalWidth / IMG.schoolboy.naturalHeight;
+    g.drawImage(IMG.schoolboy, -w*0.42, -h*0.58, w, h);
+  }
+  g.restore(); g.restore();
+}
+function drawCat(){
+  if (save.hazard === 'witch'){ drawWitch(); return }
+  if (save.hazard === 'schoolboy'){ drawSchoolboy(); return }
+  const g = ctx, t = cat.t, peek = Math.min(1, t/.22) * (t > 1.5 ? Math.max(0, (1.75-t)/.25) : 1), e = 1 - (1-peek)**2, r = reach();
+  g.save(); if (cat.s > 0){ g.translate(W, 0); g.scale(-1, 1) } g.translate(0, cat.y);
+  g.save(); g.translate(-90 + e*134, -62); g.rotate(.68 + Math.sin(t*9)*.025); g.shadowColor = 'rgba(8,12,18,.5)'; g.shadowBlur = 14*S; g.shadowOffsetY = 8*S; const k = .6, iw = IMG.cat.naturalWidth*k, ih = 340*k; g.drawImage(IMG.cat, -iw*.67, -ih*.38, iw, ih); g.restore();
+  if (r > 0){ const h = 84, w = h*IMG.paw.naturalWidth/170; g.shadowColor = 'rgba(8,12,18,.5)'; g.shadowBlur = 12*S; g.shadowOffsetY = 8*S; g.drawImage(IMG.paw, r + 24 - w, -h*.47, w, h) }
+  g.restore() }
+function drawPuddle(g, G){
+  const s = Math.min(1, puddle.t*3, (puddle.life-puddle.t)*3), w = puddle.w*s, x = puddle.x, y = G + 25; if (w < 2) return;
+  const blob = k => { g.beginPath(); for (let i = 0; i <= 40; i++){ const a = i/40*6.283, q = k*(1 + .07*Math.sin(a*3+1) + .05*Math.sin(a*5)); g.lineTo(x + Math.cos(a)*w*q, y + Math.sin(a)*17*s*q) } g.closePath() };
+  blob(1.12); g.fillStyle = 'rgba(30,28,24,.6)'; g.fill(); g.save(); blob(1); g.clip();
+  g.save(); g.translate(Math.sin(clock*1.6)*1.5, y*2 - 130); g.scale(1, -1); g.drawImage(bg, 0, -140, W, H); g.restore();   // отражение фасада
+  g.fillStyle = lin(g, 0, y-17, 0, y+17, 'rgba(28,62,98,.82)', 'rgba(58,118,168,.72)', 'rgba(150,200,232,.7)'); g.fillRect(x-w*1.2, y-22, w*2.4, 44);
+  const d = clamp((G-P.y)/420, 0, 1); if (mode === 'play') { g.globalAlpha = .5*(1-d); el(g, P.x, y+3, 34, 9, '#141a22'); g.globalAlpha = 1 }
+  g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = 1; for (let i = 0; i < 2; i++){ const k = (clock*.6 + i*.5)%1; g.globalAlpha = 1-k; g.beginPath(); g.ellipse(x - w*.3 + i*w*.65, y - 2 + i*4, k*26, k*6, 0, 0, 6.29); g.stroke() } g.restore();
+  g.save(); blob(1); g.strokeStyle = 'rgba(232,244,250,.6)'; g.lineWidth = 1.2; g.stroke(); g.restore() }
+let menuY = 380, menuK = 1;
+function draw(){
+  if (!$('sheet').hidden) return;
+  if (mode === 'play'){ $('sc').hidden = !P.case; $('sc').textContent = P.spare ? 'Чехол ×2' : 'Чехол'; $('sg').hidden = !P.glass }
+  const g = ctx; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(bg, 0, 0); g.setTransform(S, 0, 0, S, 0, 0);
+  if (shake > 0) g.translate(rnd(-9, 9)*shake, rnd(-9, 9)*shake);
+  const G = ground();
+  if (puddle) drawPuddle(g, G);
+  if (mode === 'play'){ const y = G - 185; g.strokeStyle = '#fff'; g.globalAlpha = .7; g.lineWidth = 2; g.setLineDash([3, 8]); g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); g.setLineDash([]); g.globalAlpha = 1; g.fillStyle = '#fff'; g.font = '700 14px Onest, sans-serif'; g.textAlign = 'right'; g.textBaseline = 'alphabetic'; box(g, W-78, y+5, 72, 22, 7, 'rgba(16,22,30,.72)'); g.fillStyle = '#fff'; g.fillText('ниже +3', W-13, y+21); g.shadowBlur = 0; g.shadowColor = 'transparent' }
+  items.forEach(drawItem);
+  if (mode === 'menu'){ P.f = calm ? Math.PI : Math.PI + clock*.9 - .45*Math.sin(clock*1.8); phone(g, P, W*.5, menuY + Math.sin(clock*2)*5, .12 + Math.sin(clock*1.4)*.06, menuK) }
+  else { const d = clamp((G - P.y)/400, 0, 1); if (!P.dead){ const q = g.createRadialGradient(0, 0, 2, 0, 0, 1e-9 + 62 - d*14); q.addColorStop(0, 'rgba(0,0,0,' + (.8 - d*.5) + ')'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.save(); g.translate(P.x, G+24); g.scale(1, .17); g.fillStyle = q; g.fillRect(-70, -70, 140, 140); g.restore() }
+    if (P.wait){ const k = calm ? .5 : (clock*1.1)%1; g.globalAlpha = 1-k; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(P.x, P.y, 82+k*30, 0, 6.29); g.stroke(); g.globalAlpha = 1; g.fillStyle = '#fff'; g.shadowColor = 'rgba(8,14,22,.8)'; g.shadowBlur = 10*S; g.font = '24px Dela, "Arial Black"'; g.textAlign = 'center'; g.fillText('Тапни!', P.x, P.y - 118); g.shadowBlur = 0 }
+    if (P.y < G+70){ g.save(); if (P.sunk){ g.beginPath(); g.rect(0, 0, W, G+26); g.clip() } phone(g, P, P.x, P.y, P.a); g.restore() } }
+  if (cat) drawCat();
+  for (const b of bits){ const k = 1 - b.t/b.life; if (b.ring){ g.globalAlpha = k; g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.beginPath(); g.arc(b.x, b.y, 14 + (1-k)*34, 0, 6.29); g.stroke(); g.globalAlpha = 1 }
+    else if (b.shell){ g.save(); g.translate(b.x, b.y); g.rotate(b.a); g.globalAlpha = Math.min(1, k*3); g.scale(1.12, 1.12); hollow(g); g.restore() }
+    else if (b.kind === 'shard'){ g.save(); g.translate(b.x, b.y); g.rotate(b.a); g.globalAlpha = Math.min(1, k*2.5); g.fillStyle = lin(g, -b.r, -b.r, b.r, b.r, '#fff', 'rgba(150,185,205,.55)'); g.scale(Math.abs(Math.cos(b.t*b.spin))*.7 + .3, 1); g.beginPath(); g.moveTo(-b.r, b.r*b.k); g.lineTo(b.r*.2, -b.r); g.lineTo(b.r*b.k, b.r*.6); g.fill(); g.restore() }
+    else if (b.kind === 'drop'){ g.save(); g.translate(b.x, b.y); g.rotate(Math.atan2(b.vy, b.vx)); g.globalAlpha = Math.min(.9, k*2); el(g, 0, 0, b.r*1.7, b.r*.6, 'rgba(196,218,228,.75)'); el(g, b.r*.4, -b.r*.15, b.r*.5, b.r*.18, '#fff'); g.restore() }
+    else el(g, b.x, b.y, b.r*k+.5, b.r*k+.5, b.color) }
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  for (const t of texts){ g.globalAlpha = Math.min(1, (.9-t.t)*4); g.font = '21px Dela, "Arial Black"'; g.strokeStyle = 'rgba(12,18,26,.8)'; g.lineWidth = 5; g.strokeText(t.s, t.x, t.y - t.t*46); g.fillStyle = '#fff'; g.fillText(t.s, t.x, t.y - t.t*46) } g.globalAlpha = 1;
+  if (cracks) drawCracks(g, cracks, calm ? 9 : 1 + cracks.t*45, 1.1);
+  if (paused){ g.fillStyle = 'rgba(27,36,54,.72)'; g.fillRect(-20, -20, W+40, H+40); g.fillStyle = '#fff'; g.font = '32px Dela, "Arial Black"'; g.fillText('Пауза', W/2, H*.46); g.font = '600 17px Onest, sans-serif'; g.fillText('Тапни, чтобы продолжить', W/2, H*.46+38) }
+}
+
+/* ───────── ЭКРАНЫ ───────── */
+function show(id){   // welcome | menu | end | null (идёт игра)
+  for (const k of ['welcome', 'menu', 'end']) $(k).hidden = k !== id;
+  $('hud').hidden = id !== null; if (id === 'menu') menuUI(); if (id === 'welcome' || id === 'menu') resize(); tgBack() }
+function tgBack(){ try { if (tg) $('sheet').hidden && $('menu').hidden === false || !$('welcome').hidden || mode === 'play' ? tg.BackButton.hide() : tg.BackButton.show() } catch {} }
+const coin = n => { const s = document.createElement('span'), i = new Image(); s.className = 'coin'; i.src = IMG.screw.src; i.alt = 'винтиков'; s.append(i, n); return s };
+function wallet(){ document.querySelectorAll('.wallet').forEach(w => w.replaceChildren(...coin(save.coins).childNodes)) }
+function menuUI(){ const n = ready(); $('mbest').textContent = best; $('dot').hidden = !n; $('dot').textContent = n; $('dot').setAttribute('aria-label', 'Готовых наград: ' + n); wallet() }
+function home(){ mode = 'menu'; reset(); show('menu'); $('play').focus({ preventScroll: true }) }
+function back(){ if (!$('sheet').hidden){ const from = page; $('sheet').hidden = true; menuUI(); tgBack(); document.querySelector('[data-go=' + from + ']').focus({ preventScroll: true }) } else if (mode === 'over') home() }
+let page = '';
+function open(p){ page = p; if (p === 'tasks' && tg) refCall('').then(() => { if (page === 'tasks' && !$('sheet').hidden) render() }); $('stitle').textContent = { games: 'Игры', tasks: 'Задания дня', shop: 'Магазин', leaders: 'Лидеры недели' }[p]; $('sheet').hidden = false; render(); $('body').scrollTop = 0; $('back').focus({ preventScroll: true }); tgBack() }
+function el2(tag, cls, ...kids){ const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e }
+function act(label, fn, cls = '', off = false){ const b = el2('button', 'act ' + cls, ...[].concat(label)); b.disabled = off; b.onclick = () => { audio(); fn(); keep(); render(); $('back').focus({ preventScroll: true }) }; return b }
+function render(){ wallet(); $('body').replaceChildren(...({ games: gamesUI, tasks: tasksUI, shop: shopUI, leaders: leadersUI }[page])()) }
+function gamesUI(){
+  const card = (title, desc, btnLabel, fn, cover) => {
+    const img = document.createElement('img');
+    img.src = cover;
+    img.alt = title;
+    img.style.cssText = 'width:68px;height:68px;border-radius:12px;object-fit:cover;flex:none;background:#10182a';
+    const b = el2('button', 'act', btnLabel);
+    b.onclick = () => { audio(); fn() };
+    const row = el2('div', 'task');
+    row.style.cssText = 'display:grid;grid-template-columns:68px 1fr auto;gap:12px;align-items:center';
+    row.append(img, el2('div', '', el2('b', '', title), document.createElement('br'), el2('small', '', desc)), b);
+    return row;
+  };
+  return [
+    el2('p', 'hint', 'Выбирай мини-игру и зарабатывай винтики! Новые игры будут добавляться сюда.'),
+    card('Танчики', 'Классика как на Денди: защищай базу и получай винтики!', 'Играть', () => {
+      if (window.launchTanksGame){
+        window.launchTanksGame({
+          onReward: (reward) => { save.coins += reward; keep(); wallet(); cash() },
+          onClose: () => { wallet() }
+        });
+      }
+    }, 'assets/tanks-cover.webp'),
+    card('Не урони!', 'Лови смартфон и не давай ему разбиться.', 'Играть', () => {
+      $('sheet').hidden = true; play();
+    }, 'assets/cat.webp'),
+  ];
+}
+function cash(){ tone(660, 990, .1, 'sine', .15); tone(990, 1480, .16, 'sine', .15, .09); haptic('medium') }
+
+function inviteUI(){
+  const link = inviteLink(), pay = CONFIG.inviteReward, say = el2('p', 'say'), box = el2('div', 'task'); box.id = 'invite'; say.setAttribute('role', 'status');
+  const btn = (t, cls, fn) => { const b = el2('button', 'act ' + cls, t); b.onclick = fn; return b };
+  const demo = () => say.textContent = refState === 'demo' ? 'Демо: личная ссылка появится, когда игра откроется в Telegram.' : 'Ссылка ещё не готова.';
+  const row = el2('div', 'row');
+  if (ref && ref.unpaid){ const b = el2('button', 'act wide', 'Забрать', coin(ref.unpaid*pay)); row.append(b);
+    b.onclick = async () => { b.disabled = true; const r = await refCall('/claim'); if (r){ save.coins += r.pay; keep(); if (r.pay) cash(); render() } else { b.disabled = false; say.textContent = 'Нет связи с сервером. Попробуй ещё раз.' } } }
+  if (refState === 'fail') row.append(btn('Повторить', 'wide', async () => { say.textContent = 'Загружаю…'; await refCall(''); render() }));
+  else row.append(btn('Пригласить', ref && ref.unpaid ? 'own' : '', () => link ? shareTo(link, 'Поймай телефон, пока он не разбился!') : demo()),
+    btn('Скопировать', 'own', async () => { if (!link) return demo(); try { await navigator.clipboard.writeText(link); say.textContent = 'Ссылка скопирована.' } catch { say.textContent = 'Не получилось скопировать. Выдели ссылку выше и скопируй вручную.' } }));
+  box.append(el2('div', 'top', el2('b', '', 'Пригласи друга'), coin(pay)), el2('small', '', 'За каждого, кто впервые откроет игру по твоей ссылке.' + (ref ? ' Уже с тобой: ' + ref.invited + '.' : '')),
+    el2('div', 'link', link ? link.replace('https://', '') : { demo: 't.me/ваш_бот/game?startapp=ref_…', wait: 'Готовлю твою ссылку…', fail: 'Не удалось получить ссылку.', ok: 'Ссылка не настроена.' }[refState]), row, say);
+  return box }
+function tasksUI(){
+  const d = today(), now = new Date(), left = Math.ceil((new Date(now.getFullYear(), now.getMonth(), now.getDate()+1) - now)/36e5);
+  return [el2('p', 'hint', 'Новые задания через ' + left + ' ' + plural(left, 'час', 'часа', 'часов') + '. Награду нужно забрать сегодня.'), inviteUI(), ...d.list.map(k => {
+    const t = TASKS[k], did = Math.min(t.n, d.did[k] || 0), done = did >= t.n, paid = d.paid.includes(k), fill = el2('i'); fill.style.width = did/t.n*100 + '%';
+    const b = paid ? act('Получено', () => {}, '', true) : done ? act(['Забрать', coin(t.pay)], () => { if (today() !== d) return; d.paid.push(k); save.coins += t.pay; cash() }) : act(coin(t.pay), () => {}, '', true);
+    if (!done) b.setAttribute('aria-label', 'Награда: ' + t.pay + ', задание не выполнено');
+    return el2('div', 'task', el2('div', '', el2('b', '', t.t), el2('div', 'bar', fill)), b, el2('small', '', did + ' из ' + t.n)) })] }
+
+function buy(price, fn){ if (save.coins < price) return; save.coins -= price; fn(); cash() }
+const REAL_BONUSES = [
+  { id: 'glass_replace', name: 'Замена защитного стекла', text: 'Живой бонус в сервисе «Эпицентр цифровой техники».', price: 1000 },
+  { id: 'case_discount', name: 'Скидка на покупку чехла', text: 'Скидка при покупке чехла в магазине.', price: 2000 },
+  { id: 'tech_2000',     name: 'Скидка 2000 ₽ на покупку техники', text: 'Купон на покупку техники в магазине.', price: 10000 },
+];
+const BONUSES_GVIZ_URL = 'https://docs.google.com/spreadsheets/d/1qPXbcwWMDeCTF-PdqC8mx3q3nxwWvCI4vp9ECawiqPE/gviz/tq?tqx=out:json&sheet=Bonuses';
+let realBonuses = REAL_BONUSES, realBonusesLoading = false, realBonusesAt = 0;
+function loadBonuses(){
+  if (realBonusesLoading || (realBonusesAt && Date.now() - realBonusesAt < 30000)) return;
+  realBonusesLoading = true;
+  fetch(BONUSES_GVIZ_URL)
+    .then(r => r.text())
+    .then(txt => {
+      const m = txt.match(/setResponse\(([\s\S]+)\);?\s*$/);
+      if (!m) return;
+      const json = JSON.parse(m[1]);
+      const rows = (json.table && json.table.rows) || [];
+      const items = [];
+      rows.forEach(row => {
+        const c = row.c || [];
+        const id = c[0] && c[0].v != null ? String(c[0].v).trim() : '';
+        const name = c[1] && c[1].v != null ? String(c[1].v).trim() : '';
+        if (!id || !name || id === 'id') return;
+        const activeRaw = c[4] && c[4].v;
+        const active = activeRaw === true || String(activeRaw).toUpperCase() === 'TRUE' || String(activeRaw) === '1';
+        if (!active) return;
+        items.push({
+          id,
+          name,
+          text: c[2] && c[2].v != null ? String(c[2].v).trim() : '',
+          price: c[3] && c[3].v != null ? Number(c[3].v) || 0 : 0,
+          sort_order: c[5] && c[5].v != null ? Number(c[5].v) || 999 : 999,
+        });
+      });
+      items.sort((a, b) => a.sort_order - b.sort_order);
+      if (items.length) {
+        realBonuses = items;
+        realBonusesAt = Date.now();
+        if (page === 'shop' && shopTab === 'real' && !$('sheet').hidden) render();
+      }
+    })
+    .catch(() => {})
+    .finally(() => { realBonusesLoading = false });
+}
+let shopTab = 'game'; // 'game' | 'real'
+function setShopTab(t){
+  if (t !== 'game' && t !== 'real') return;
+  if (t === shopTab) return;
+  shopTab = t;
+  if (t === 'real') loadBonuses();
+  render();
+}
+function makePromo(){
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let s = 'EPI-';
+  for (let i = 0; i < 6; i++) s += chars[Math.floor(Math.random() * chars.length)];
+  return s;
+}
+function recordPurchase(name, price, kind, promo){
+  if (!Array.isArray(save.history)) save.history = [];
+  const d = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  const at = pad(d.getDate()) + '.' + pad(d.getMonth()+1) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  save.history.unshift({ name, price, at, kind, promo: promo || '' });
+  if (save.history.length > 50) save.history.length = 50;
+}
+function shopUI(){
+  if (shopTab === 'real') loadBonuses();
+  if (!save.bonuses || typeof save.bonuses !== 'object') save.bonuses = {};
+  if (!Array.isArray(save.history)) save.history = [];
+  const tabs = el2('div', 'row'); tabs.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 12px';
+  [['game', 'Помощь в игре'], ['real', 'Живые бонусы']].forEach(([k, label]) => {
+    const b = el2('button', 'act ' + (k === shopTab ? 'on' : 'own'), label);
+    if (k === shopTab) b.disabled = true;
+    b.onclick = () => { audio(); setShopTab(k) };
+    tabs.append(b);
+  });
+
+  const good = (kind, item, i) => { const own = save[kind], cur = kind === 'skins' ? skin : color, set = () => { if (kind === 'skins') store.set('skin', skin = i); else { store.set('color', color = i); for (const k in thumbs) if (k[0] !== '-') delete thumbs[k] } };
+    const b = cur === i ? act('Выбран', () => {}, 'on', true) : own.includes(i) ? act('Выбрать', set, 'own') : act(coin(item.price), () => buy(item.price, () => { own.push(i); set() }), '', save.coins < item.price);
+    if (!own.includes(i)) b.setAttribute('aria-label', 'Купить «' + item.name + '» за ' + item.price);
+    return el2('div', 'good', kind === 'skins' ? thumb(i, color) : thumb(-1, i), item.name, b) };
+  const ico = { glass: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><rect x="6" y="2.500" width="12" height="19" rx="2.500"/><path d="M9 12l6-6M9 16l6-6"/></svg>', spare: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M12 2.500l8 3v6c0 5-3.300 8.300-8 10-4.700-1.700-8-5-8-10v-6z"/><path d="M12 8.500v7M8.500 12h7"/></svg>' };
+
+  const content = shopTab === 'game'
+    ? [el2('p', 'hint', 'Винтики дают за игру и задания.'),
+       el2('h3', 'sec', 'Помощь в игре'), ...Object.entries(BOOSTS).map(([k, b]) => { const i = el2('span'); i.innerHTML = ico[k]; const x = act(coin(b.price), () => buy(b.price, () => save[k]++), '', save.coins < b.price); x.setAttribute('aria-label', 'Купить «' + b.name + '» за ' + b.price);
+         return el2('div', 'task boost', i, el2('div', '', el2('b', '', b.name), document.createElement('br'), el2('small', '', b.text + (save[k] ? ' Есть ' + save[k] + ', сработает в следующей игре.' : ' На одну игру.'))), x) }),
+       (() => {
+         const wPrice = 150, owned = !!save.witchOwned, active = save.hazard === 'witch';
+         const wIco = el2('span'); wIco.textContent = '🧙‍♀️'; wIco.style.fontSize = '28px';
+         const btn = !owned
+           ? act(coin(wPrice), () => buy(wPrice, () => { save.witchOwned = true; save.hazard = 'witch' }), '', save.coins < wPrice)
+           : act(active ? 'Убрать (кот)' : 'Выбрать', () => { save.hazard = active ? 'cat' : 'witch' }, active ? 'own' : '');
+         return el2('div', 'task boost', wIco,
+           el2('div', '', el2('b', '', 'Ведьма с метлой'), document.createElement('br'),
+               el2('small', '', active ? 'Активна вместо кота.' : 'Скин вместо кота.')),
+           btn);
+       })(),
+       (() => {
+         const sPrice = 150, owned = !!save.schoolboyOwned, active = save.hazard === 'schoolboy';
+         const sIco = el2('span'); sIco.textContent = '🎒'; sIco.style.fontSize = '28px';
+         const btn = !owned
+           ? act(coin(sPrice), () => buy(sPrice, () => { save.schoolboyOwned = true; save.hazard = 'schoolboy' }), '', save.coins < sPrice)
+           : act(active ? 'Убрать (кот)' : 'Выбрать', () => { save.hazard = active ? 'cat' : 'schoolboy' }, active ? 'own' : '');
+         return el2('div', 'task boost', sIco,
+           el2('div', '', el2('b', '', 'Школьник с рюкзаком'), document.createElement('br'),
+               el2('small', '', active ? 'Активен вместо кота.' : 'Скин вместо кота.')),
+           btn);
+       })(),
+       el2('h3', 'sec', 'Чехлы'), el2('div', 'goods', ...SKINS.map((s, i) => [s, i]).sort((a, b) => a[0].price - b[0].price).map(([s, i]) => good('skins', s, i))),
+       el2('h3', 'sec', 'Цвет iPhone 18 Pro'), el2('div', 'goods', ...COLORS.map((s, i) => good('colors', s, i)))]
+    : [el2('p', 'hint', 'Обменивай накопленные винтики на реальные бонусы. Покажи купон в магазине «Эпицентр цифровой техники».'),
+       ...realBonuses.map(b => {
+         const cnt = Number(save.bonuses[b.id] || 0);
+         const btn = act(coin(b.price), () => buy(b.price, () => {
+           const promo = makePromo();
+           save.bonuses[b.id] = cnt + 1;
+           recordPurchase(b.name, b.price, 'Живой бонус', promo);
+           gsPost({ action: 'buy_bonus', bonus_id: b.id, bonus_name: b.name, price: b.price, promo });
+           try { if (tg && tg.showAlert) tg.showAlert('Покупка оформлена!\nВаш промокод: ' + promo + '\nПокажите его в «Эпицентре цифровой техники».'); } catch {}
+         }), '', save.coins < b.price);
+         btn.setAttribute('aria-label', 'Купить «' + b.name + '» за ' + b.price);
+         return el2('div', 'task',
+           el2('div', '', el2('b', '', b.name), document.createElement('br'), el2('small', '', b.text + (cnt ? ' Куплено: ' + cnt + ' шт.' : ''))),
+           btn);
+       }),
+       el2('h3', 'sec', 'История покупок'),
+       ...(save.history.length
+         ? save.history.map(h => el2('div', 'task',
+             el2('div', '', el2('b', '', h.name), document.createElement('br'), el2('small', '', (h.promo ? 'Промокод: ' + h.promo + ' · ' : '') + (h.at || ''))),
+             coin(h.price)))
+         : [el2('p', 'hint', 'Пока нет покупок.')])];
+
+  const wrap = el2('div', '', tabs, ...content);
+  let sx = 0, sy = 0;
+  wrap.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY }, { passive: true });
+  wrap.addEventListener('touchend', e => {
+    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4){
+      if (dx < 0 && shopTab === 'game') setShopTab('real');
+      else if (dx > 0 && shopTab === 'real') setShopTab('game');
+    }
+  }, { passive: true });
+  return [wrap];
+}
+
+const LEAD_PERIODS = ['week', 'month', 'year'];
+const LEAD_TITLES = { week: 'Неделя', month: 'Месяц', year: 'Год' };
+const LEAD_STITLES = { week: 'Лидеры недели', month: 'Лидеры месяца', year: 'Лидеры года' };
+const LEAD_RESET = { week: 'Таблица обнуляется по понедельникам.', month: 'Таблица обнуляется 1-го числа месяца.', year: 'Таблица обнуляется 1 января.' };
+let leadPeriod = 'week', realLeaders = {}, realLeadersLoading = {}, realLeadersAt = {};
+function loadLeaders(period){
+  period = period || leadPeriod;
+  if (!CONFIG.apiUrl || realLeadersLoading[period] || (realLeaders[period] && Date.now() - (realLeadersAt[period] || 0) < 15000)) return;
+  realLeadersLoading[period] = true;
+  fetch(CONFIG.apiUrl + '?period=' + period + '&limit=50')
+    .then(r => r.json())
+    .then(d => {
+      if (d && Array.isArray(d.items)) {
+        realLeaders[period] = d.items;
+        realLeadersAt[period] = Date.now();
+        if (page === 'leaders' && !$('sheet').hidden && leadPeriod === period) render();
+      }
+    })
+    .catch(() => {})
+    .finally(() => { realLeadersLoading[period] = false });
+}
+function setLeadPeriod(p){
+  if (!LEAD_PERIODS.includes(p) || p === leadPeriod) return;
+  leadPeriod = p;
+  if (page === 'leaders') $('stitle').textContent = LEAD_STITLES[p];
+  loadLeaders(p);
+  render();
+}
+function leaders(){
+  today();
+  const myId = tg && tg.initDataUnsafe && tg.initDataUnsafe.user ? Number(tg.initDataUnsafe.user.id) : null;
+  const list = realLeaders[leadPeriod];
+  if (list && list.length){
+    return list.map(x => ({ name: x.name, score: Number(x.best_score) || 0, me: myId !== null && Number(x.tg_id) === myId }));
+  }
+  return (leadPeriod === 'week' && save.week.best) ? [{ name: 'Ты', score: save.week.best, me: true }] : [];
+}
+function leadersUI(){
+  loadLeaders(leadPeriod);
+  const L = leaders(), me = L.findIndex(x => x.me), up = me > 0 && L[me-1].score - L[me].score + 1;
+  const tabs = el2('div', 'row'); tabs.style.cssText = 'display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 0 12px';
+  LEAD_PERIODS.forEach(p => {
+    const b = el2('button', 'act ' + (p === leadPeriod ? 'on' : 'own'), LEAD_TITLES[p]);
+    if (p === leadPeriod) b.disabled = true;
+    b.onclick = () => { audio(); setLeadPeriod(p) };
+    tabs.append(b);
+  });
+  const msg = !L.length ? (realLeadersLoading[leadPeriod] ? 'Загружаю таблицу лидеров…' : 'Пока нет результатов. Сыграй первым, чтобы занять 1-е место!')
+    : me < 0 ? 'Сыграй, чтобы попасть в таблицу.'
+    : me === 0 ? 'Ты на первом месте.'
+    : 'Ты на ' + (me+1) + '-м месте. До следующего ' + plural(up, 'нужно', 'нужно', 'нужно') + ' ещё ' + up + ' ' + plural(up, 'очко', 'очка', 'очков') + '.';
+  const ol = el2('ol', 'lead', ...L.map((x, i) => el2('li', x.me ? 'me' : '', el2('span', '', i+1), x.name, el2('b', '', x.score))));
+  const wrap = el2('div', '', tabs, el2('p', 'hint', msg + ' ' + LEAD_RESET[leadPeriod]), ol);
+  let sx = 0, sy = 0;
+  wrap.addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY }, { passive: true });
+  wrap.addEventListener('touchend', e => {
+    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4){
+      const i = LEAD_PERIODS.indexOf(leadPeriod);
+      const next = dx < 0 ? Math.min(2, i + 1) : Math.max(0, i - 1);
+      if (next !== i) setLeadPeriod(LEAD_PERIODS[next]);
+    }
+  }, { passive: true });
+  return [wrap];
+}
+
+function play(){ audio(); reset(); mode = 'play'; paused = false; P.wait = true;
+  if (save.glass){ save.glass--; P.glass = true } if (save.spare){ save.spare--; P.spare = true } keep(); document.activeElement.blur(); show(null) }
+function finish(){
+  const old = best, c = CAUSES[P.cause], rec = score > old; if (rec) store.set('best', best = score); mode = 'over'; gsScore(score);
+  const pay = run.screws + Math.floor(score/5); save.coins += pay; today(); save.week.best = Math.max(save.week.best, score);
+  progress('games', 1); progress('score', score); progress('screws', run.screws); progress('low', run.low); progress('combo', run.low); progress('cat', run.cat); keep();
+  $('fc').textContent = '+' + pay; $('fcl').textContent = plural(pay, 'винтик', 'винтика', 'винтиков');
+  $('diag').textContent = c.t; $('cause').textContent = c.d; $('fs').textContent = score; $('fb').textContent = best; $('fbl').textContent = rec ? 'новый рекорд' : 'рекорд';
+  const won = CONFIG.coupons.find(x => score >= x.score), next = [...CONFIG.coupons].reverse().find(x => score < x.score), box = $('coupon'), b = document.createElement('b');
+  box.className = won ? '' : 'none'; b.textContent = won ? 'Скидка ' + won.percent + '% на ремонт' : 'До скидки ' + next.percent + '% не хватило ' + (next.score - score);
+  box.replaceChildren(b, won ? (next ? 'Набери ' + next.score + ', и будет ' + next.percent + '%.' : 'Это максимальная скидка.') + ' Демо, купон не действует.' : 'Купон дают за ' + next.score + ' очков в одной игре.');
+  $('note').hidden = true; show('end'); $('again').focus({ preventScroll: true }) }
+function note(s){ $('note').textContent = s; $('note').hidden = false; $('note').scrollIntoView({ block: 'nearest' }) }
+function go(u){ if (tg && /^https:\/\/t\.me\//.test(u)) tg.openTelegramLink(u); else if (tg) tg.openLink(u); else window.open(u, '_blank', 'noopener') }
+$('play').onclick = $('again').onclick = play;
+$('enter').onclick = () => { audio(); show('menu'); $('play').focus({ preventScroll: true }) };
+$('home').onclick = home; $('back').onclick = back;
+document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { audio(); open(b.dataset.go) });
+addEventListener('keydown', e => { if (e.key === 'Escape') back() });
+$('book').onclick = () => CONFIG.bookingUrl ? go(CONFIG.bookingUrl) : note('Демо: здесь откроется запись в «Эпицентр цифровой техники».');
+$('share').onclick = () => { if (!gameUrl()) return note('Демо: здесь откроется выбор чата в Telegram с вызовом «Побей мои ' + score + '».');
+  shareTo(inviteLink('_score_' + score) || gameUrl() + '?startapp=score_' + score, 'Мой результат в «Не урони!»: ' + score + '. Побьёшь?') };
+function muteUI(){ $('mute').setAttribute('aria-pressed', muted); $('mute').setAttribute('aria-label', muted ? 'Включить звук' : 'Выключить звук') }
+$('mute').onclick = () => { muted = !muted; store.set('muted', muted); muteUI(); audio(); $('mute').blur() };
+cv.addEventListener('pointerdown', e => { e.preventDefault(); audio(); if (paused){ paused = false; return } const r = cv.getBoundingClientRect(); tap((e.clientX-r.left)*W/r.width, (e.clientY-r.top)*H/r.height) });
+addEventListener('keydown', e => { if (e.code !== 'Space' || mode !== 'play' || e.target.tagName === 'BUTTON') return; e.preventDefault(); if (e.repeat) return; if (paused) paused = false; else tap(P.x + (P.x - W/2)*.12 + rnd(-8, 8), P.y) });
+document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'play' && !P.wait) paused = true });
+function resize(){ const r = cv.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2); if (!r.width) return; cv.width = r.width*d; cv.height = r.height*d; S = cv.width/W; H = r.height*W/r.width; paintBg(); if (P && P.wait) P.y = H*.5;
+  const pan = document.querySelector('.scene:not([hidden]) .panel');   // телефон встаёт между вывеской и панелью
+  if (pan){ const top = photoTop() + 158, end = H - (pan.offsetHeight + 12)*W/r.width; menuY = (top + end)/2; menuK = clamp((end - top - 14)/158, .7, 1.45) } }
+resize(); reset(); addEventListener('resize', resize); if (document.fonts) Promise.all([document.fonts.load('20px Dela', 'Ремонт'), document.fonts.load('700 16px Onest', 'Мама')]).then(paintBg, () => {});
+today(); muteUI(); 
+{ // заставка: сама уходит через 2,7 с, касание пропускает
+  const s = $('splash'), end = () => { if (s.classList.contains('bye')) return; s.classList.add('bye'); show('welcome'); setTimeout(() => s.remove(), 460) };
+  s.onclick = end; addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') end() }, { once: true }); setTimeout(end, calm ? 600 : 1000) }
+let last = 0, acc = 0; function loop(t){ acc += Math.min(.05, (t-last)/1000); last = t; while (acc >= 1/120){ if (!paused) step(1/120); acc -= 1/120 } draw(); requestAnimationFrame(loop) } requestAnimationFrame(loop);
+</script>
+<script src="games/tanks.js"></script>
+</body>
+</html>
